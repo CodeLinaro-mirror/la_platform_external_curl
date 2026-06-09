@@ -89,6 +89,7 @@ cc_library {
     name: "libcurl",
     vendor_available: true,
     product_available: true,
+    ota_recovery_ramdisk_available: true,
     defaults: ["curl_common_defaults"],
     export_include_dirs: ["include"],
     host_supported: true,
@@ -119,6 +120,7 @@ cc_library {
 cc_binary {
     name: "curl",
     defaults: ["curl_common_defaults"],
+    ota_recovery_ramdisk_available: true,
     srcs: [
         "lib/curlx/base64.c",
         "lib/curl_get_line.c",
