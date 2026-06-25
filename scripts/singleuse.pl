@@ -36,9 +36,9 @@
 use strict;
 use warnings;
 
-my $unittests;
+my @unittests;
 if(@ARGV && $ARGV[0] eq "--unit") {
-    $unittests = "tests/unit ";
+    push @unittests, 'tests/unit';
     shift @ARGV;
 }
 
@@ -116,6 +116,8 @@ my %api = (
     'curl_multi_get_offt' => 'API',
     'curl_multi_info_read' => 'API',
     'curl_multi_init' => 'API',
+    'curl_multi_notify_disable' => 'API',
+    'curl_multi_notify_enable' => 'API',
     'curl_multi_perform' => 'API',
     'curl_multi_remove_handle' => 'API',
     'curl_multi_setopt' => 'API',
@@ -165,7 +167,7 @@ my %api = (
 
 sub doublecheck {
     my ($f, $used) = @_;
-    open(F, "git grep -Fwle '$f' -- lib ${unittests}packages|");
+    open(F, '-|', 'git', 'grep', '-Fwle', $f, '--', 'lib', @unittests, 'projects');
     my @also;
     while(<F>) {
         my $e = $_;
@@ -180,8 +182,7 @@ sub doublecheck {
     return @also;
 }
 
-open(N, "nm $file|") ||
-    die;
+open(N, '-|', 'nm', $file) or die;
 
 my %exist;
 my %uses;
@@ -197,13 +198,13 @@ while(<N>) {
         $file = $1;
     }
     if($l =~ /^([0-9a-f]+) T _?(.*)/) {
-        my ($name)=($2);
+        my ($name) = ($2);
         #print "Define $name in $file\n";
         $file =~ s/^libcurl_la-//;
         $exist{$name} = $file;
     }
     elsif($l =~ /^                 U _?(.*)/) {
-        my ($name)=($1);
+        my ($name) = ($1);
         #print "Uses $name in $file\n";
         $uses{$name} .= "$file, ";
     }

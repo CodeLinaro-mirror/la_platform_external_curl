@@ -3,17 +3,23 @@
 
 /* !checksrc! disable COPYRIGHT all */
 
-/* Location of default ca bundle */
+/* Location of default CA bundle */
 /* #undef CURL_CA_BUNDLE */
 
 /* define "1" to use OpenSSL's built-in CA store */
 /* #undef CURL_CA_FALLBACK */
 
-/* Location of default ca path */
+/* If native CA store is enabled */
+/* #undef CURL_CA_NATIVE */
+
+/* Location of default CA path */
 #define CURL_CA_PATH "/system/etc/security/cacerts"
 
 /* If safe CA bundle search is enabled */
 /* #undef CURL_CA_SEARCH_SAFE */
+
+/* curl_debug_global_mem debug build */
+/* #undef CURL_DEBUG_GLOBAL_MEM */
 
 /* Default SSL backend */
 /* #undef CURL_DEFAULT_SSL_BACKEND */
@@ -105,10 +111,7 @@
 /* disable netrc parsing */
 /* #undef CURL_DISABLE_NETRC */
 
-/* to disable NTLM support */
-/* #undef CURL_DISABLE_NTLM */
-
-/* if the OpenSSL configuration won't be loaded automatically */
+/* if the OpenSSL configuration is not loaded automatically */
 /* #undef CURL_DISABLE_OPENSSL_AUTO_LOAD_CONFIG */
 
 /* disable date parsing */
@@ -132,9 +135,6 @@
 /* disable DNS shuffling */
 /* #undef CURL_DISABLE_SHUFFLE_DNS */
 
-/* to disable SMB/CIFS */
-#define CURL_DISABLE_SMB 1
-
 /* to disable SMTP */
 #define CURL_DISABLE_SMTP 1
 
@@ -153,8 +153,17 @@
 /* disable WebSockets */
 /* #undef CURL_DISABLE_WEBSOCKETS */
 
+/* enable NTLM support */
+/* #undef CURL_ENABLE_NTLM */
+
+/* to enable SMB */
+/* #undef CURL_ENABLE_SMB */
+
 /* Definition to make a library symbol externally visible. */
 #define CURL_EXTERN_SYMBOL __attribute__((__visibility__("default")))
+
+/* MIT Kerberos version */
+/* #undef CURL_KRB5_VERSION */
 
 /* cpu-machine-OS */
 #define CURL_OS "Android"
@@ -216,6 +225,9 @@
 /* Define to 1 if you have the fseeko declaration */
 #define HAVE_DECL_FSEEKO 1
 
+/* if you have the function DES_ecb_encrypt */
+#define HAVE_DES_ECB_ENCRYPT 1
+
 /* if you have <dirent.h> */
 #define HAVE_DIRENT_H 1
 
@@ -252,13 +264,10 @@
 /* fsetxattr() takes 6 args */
 /* #undef HAVE_FSETXATTR_6 */
 
-/* Define to 1 if you have the ftruncate function. */
-#define HAVE_FTRUNCATE 1
-
 /* Define to 1 if you have a working getaddrinfo function. */
 #define HAVE_GETADDRINFO 1
 
-/* Define to 1 if the getaddrinfo function is threadsafe. */
+/* Define to 1 if the getaddrinfo function is thread-safe. */
 #define HAVE_GETADDRINFO_THREADSAFE 1
 
 /* Define to 1 if you have the 'geteuid' function. */
@@ -314,6 +323,9 @@
 
 /* if you have the function gnutls_srp_verifier */
 /* #undef HAVE_GNUTLS_SRP */
+
+/* Define to 1 if you have the <gsasl.h> header file. */
+/* #undef HAVE_GSASL_H */
 
 /* if you have GSS-API libraries */
 /* #undef HAVE_GSSAPI */
@@ -400,9 +412,6 @@
 /* Define to 1 if you have the <libpsl.h> header file. */
 /* #undef HAVE_LIBPSL_H */
 
-/* Define to 1 if you have the <librtmp/rtmp.h> header file. */
-/* #undef HAVE_LIBRTMP_RTMP_H */
-
 /* Define to 1 if you have the 'ssh' library (-lssh). */
 /* #undef HAVE_LIBSSH */
 
@@ -411,9 +420,6 @@
 
 /* Define to 1 if you have the 'ssl' library (-lssl). */
 #define HAVE_LIBSSL 1
-
-/* Define to 1 if you have the 'wolfssh' library (-lwolfssh). */
-/* #undef HAVE_LIBWOLFSSH */
 
 /* if zlib is available */
 #define HAVE_LIBZ 1
@@ -427,17 +433,23 @@
 /* Define to 1 if you have the <locale.h> header file. */
 #define HAVE_LOCALE_H 1
 
-/* Define to 1 if the compiler supports the 'long long' data type. */
-#define HAVE_LONGLONG 1
+/* Define to 1 if you have a working localtime_r function. */
+#define HAVE_LOCALTIME_R 1
 
 /* Define to 1 if you have the 'mach_absolute_time' function. */
 /* #undef HAVE_MACH_ABSOLUTE_TIME */
 
+/* Define to 1 if you have the 'mbedtls_des_crypt_ecb' function. */
+/* #undef HAVE_MBEDTLS_DES_CRYPT_ECB */
+
 /* Define to 1 if you have the memrchr function or macro. */
 #define HAVE_MEMRCHR 1
 
-/* Define to 1 if you have the MSG_NOSIGNAL flag. */
-#define HAVE_MSG_NOSIGNAL 1
+/* Define to 1 if you have the 'memset_explicit' function. */
+#define HAVE_MEMSET_EXPLICIT 1
+
+/* Define to 1 if you have the memset_s function. */
+/* #undef HAVE_MEMSET_S */
 
 /* Define to 1 if you have the <netdb.h> header file. */
 #define HAVE_NETDB_H 1
@@ -469,10 +481,6 @@
 /* Define to 1 if you have the <ngtcp2/ngtcp2.h> header file. */
 /* #undef HAVE_NGTCP2_NGTCP2_H */
 
-/* if you have an old MIT Kerberos version, lacking GSS_C_NT_HOSTBASED_SERVICE
-   */
-/* #undef HAVE_OLD_GSSMIT */
-
 /* if you have opendir */
 #define HAVE_OPENDIR 1
 
@@ -495,9 +503,6 @@
 /* Define to 1 if you have the <openssl/ssl.h> header file. */
 #define HAVE_OPENSSL_SSL_H 1
 
-/* Define to 1 if you have the <openssl/x509.h> header file. */
-#define HAVE_OPENSSL_X509_H 1
-
 /* Define to 1 if you have the 'pipe' function. */
 #define HAVE_PIPE 1
 
@@ -515,9 +520,6 @@
 
 /* Define to 1 if you have the <proto/bsdsocket.h> header file. */
 /* #undef HAVE_PROTO_BSDSOCKET_H */
-
-/* if you have <pthread.h> */
-#define HAVE_PTHREAD_H 1
 
 /* Define to 1 if you have the <pwd.h> header file. */
 #define HAVE_PWD_H 1
@@ -555,9 +557,6 @@
 /* Define to 1 if you have the 'setlocale' function. */
 #define HAVE_SETLOCALE 1
 
-/* Define to 1 if you have the 'setmode' function. */
-/* #undef HAVE_SETMODE */
-
 /* Define to 1 if you have the 'setrlimit' function. */
 #define HAVE_SETRLIMIT 1
 
@@ -571,10 +570,7 @@
 #define HAVE_SIGNAL 1
 
 /* Define to 1 if you have the sigsetjmp function or macro. */
-/* #undef HAVE_SIGSETJMP */
-
-/* Define to 1 if you have the 'snprintf' function. */
-#define HAVE_SNPRINTF 1
+#define HAVE_SIGSETJMP 1
 
 /* Define to 1 if struct sockaddr_in6 has the sin6_scope_id member */
 #define HAVE_SOCKADDR_IN6_SIN6_SCOPE_ID 1
@@ -618,9 +614,6 @@
 
 /* Define to 1 if you have the strcmpi function. */
 /* #undef HAVE_STRCMPI */
-
-/* Define to 1 if you have the strdup function. */
-#define HAVE_STRDUP 1
 
 /* Define to 1 if you have the strerror_r function. */
 #define HAVE_STRERROR_R 1
@@ -691,6 +684,9 @@
 /* Define to 1 if you have the <termio.h> header file. */
 #define HAVE_TERMIO_H 1
 
+/* if POSIX pthreads are supported */
+#define HAVE_THREADS_POSIX 1
+
 /* Define this if time_t is unsigned */
 /* #undef HAVE_TIME_T_UNSIGNED */
 
@@ -712,8 +708,8 @@
 /* Define to 1 if you have the <uv.h> header file. */
 /* #undef HAVE_UV_H */
 
-/* Define to 1 if you have the <wolfssh/ssh.h> header file. */
-/* #undef HAVE_WOLFSSH_SSH_H */
+/* Define to 1 if you have the 'wc_Des_EcbEncrypt' function. */
+/* #undef HAVE_WC_DES_ECBENCRYPT */
 
 /* Define to 1 if you have the 'wolfSSL_BIO_new' function. */
 /* #undef HAVE_WOLFSSL_BIO_NEW */
@@ -723,9 +719,6 @@
 
 /* Define to 1 if you have the 'wolfSSL_CTX_GenerateEchConfig' function. */
 /* #undef HAVE_WOLFSSL_CTX_GENERATEECHCONFIG */
-
-/* Define to 1 if you have the 'wolfSSL_DES_ecb_encrypt' function. */
-/* #undef HAVE_WOLFSSL_DES_ECB_ENCRYPT */
 
 /* Define to 1 if you have the 'wolfSSL_get_peer_certificate' function. */
 /* #undef HAVE_WOLFSSL_GET_PEER_CERTIFICATE */
@@ -745,9 +738,6 @@
 
 /* Define to 1 if you have the <zstd.h> header file. */
 /* #undef HAVE_ZSTD_H */
-
-/* Define to 1 if you have the '_setmode' function. */
-/* #undef HAVE__SETMODE */
 
 /* Define to the sub-directory where libtool stores uninstalled libraries. */
 #define LT_OBJDIR ".libs/"
@@ -794,21 +784,6 @@
 /* Size of int in number of bytes */
 #define SIZEOF_INT 4
 
-/* Size of long in number of bytes */
-/* #undef SIZEOF_LONG 4 */
-
-/* Size of long long in number of bytes */
-/* #undef SIZEOF_LONG_LONG */
-
-/* Size of off_t in number of bytes */
-/* #undef SIZEOF_OFF_T 8 */
-
-/* Size of size_t in number of bytes */
-/* #undef SIZEOF_SIZE_T 4 */
-
-/* Size of time_t in number of bytes */
-/* #undef SIZEOF_TIME_T 4 */
-
 /* Define to 1 if all of the C89 standard headers exist (not just the ones
    required in a freestanding environment). This macro is provided for
    backward compatibility; new code need not use it. */
@@ -820,8 +795,14 @@
 /* if AppleIDN */
 /* #undef USE_APPLE_IDN */
 
+/* enable Apple OS certificate validation */
+/* #undef USE_APPLE_SECTRUST */
+
 /* Define to enable c-ares support */
 /* #undef USE_ARES */
+
+/* if libbacktrace is in use */
+/* #undef USE_BACKTRACE */
 
 /* if ECH support is available */
 /* #undef USE_ECH */
@@ -840,9 +821,6 @@
 
 /* if libpsl is in use */
 /* #undef USE_LIBPSL */
-
-/* if librtmp is in use */
-/* #undef USE_LIBRTMP */
 
 /* if libssh is in use */
 /* #undef USE_LIBSSH */
@@ -871,11 +849,17 @@
 /* if OpenSSL is in use */
 #define USE_OPENSSL 1
 
-/* if openssl QUIC is in use */
-/* #undef USE_OPENSSL_QUIC */
+/* if HTTP/3 proxy support is available */
+/* #undef USE_PROXY_HTTP3 */
 
 /* if quiche is in use */
 /* #undef USE_QUICHE */
+
+/* if you want c-ares for DNS lookup */
+/* #undef USE_RESOLV_ARES */
+
+/* if you want threaded DNS lookup */
+#define USE_RESOLV_THREADED 1
 
 /* if Rustls is enabled */
 /* #undef USE_RUSTLS */
@@ -885,12 +869,6 @@
 
 /* if SSL session export support is available */
 /* #undef USE_SSLS_EXPORT */
-
-/* if you want POSIX threaded DNS lookup */
-#define USE_THREADS_POSIX 1
-
-/* if you want Win32 threaded DNS lookup */
-/* #undef USE_THREADS_WIN32 */
 
 /* Use TLS-SRP authentication */
 /* #undef USE_TLS_SRP */
@@ -908,18 +886,11 @@
 /* Define to 1 if you have the `normaliz' (WinIDN) library (-lnormaliz). */
 /* #undef USE_WIN32_IDN */
 
-/* Define to 1 if you are building a Windows target with large file support.
-   */
-/* #undef USE_WIN32_LARGE_FILES */
-
 /* Use Windows LDAP implementation */
 /* #undef USE_WIN32_LDAP */
 
 /* to enable SSPI support */
 /* #undef USE_WINDOWS_SSPI */
-
-/* if wolfSSH is in use */
-/* #undef USE_WOLFSSH */
 
 /* if wolfSSL is enabled */
 /* #undef USE_WOLFSSL */
