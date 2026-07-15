@@ -24,6 +24,7 @@
 #include "first.h"
 
 #include "testtrace.h"
+#include "memdebug.h"
 
 /*
  * Get a single URL without select().
@@ -31,9 +32,9 @@
 
 static CURLcode test_lib573(const char *URL)
 {
-  CURL *curl = NULL;
-  CURLM *multi = NULL;
-  CURLcode result = CURLE_OK;
+  CURL *c = NULL;
+  CURLM *m = NULL;
+  CURLcode res = CURLE_OK;
   int running = 1;
   double connect_time = 0.0;
   double dbl_epsilon;
@@ -41,26 +42,26 @@ static CURLcode test_lib573(const char *URL)
   dbl_epsilon = 1.0;
   do {
     dbl_epsilon /= 2.0;
-  } while((1.0 + (dbl_epsilon / 2.0)) > 1.0);
+  } while((double)(1.0 + (dbl_epsilon/2.0)) > (double)1.0);
 
   start_test_timing();
 
   global_init(CURL_GLOBAL_ALL);
 
-  easy_init(curl);
+  easy_init(c);
 
-  easy_setopt(curl, CURLOPT_HEADER, 1L);
-  easy_setopt(curl, CURLOPT_URL, URL);
+  easy_setopt(c, CURLOPT_HEADER, 1L);
+  easy_setopt(c, CURLOPT_URL, URL);
 
   debug_config.nohex = TRUE;
   debug_config.tracetime = TRUE;
-  easy_setopt(curl, CURLOPT_DEBUGDATA, &debug_config);
-  easy_setopt(curl, CURLOPT_DEBUGFUNCTION, libtest_debug_cb);
-  easy_setopt(curl, CURLOPT_VERBOSE, 1L);
+  easy_setopt(c, CURLOPT_DEBUGDATA, &debug_config);
+  easy_setopt(c, CURLOPT_DEBUGFUNCTION, libtest_debug_cb);
+  easy_setopt(c, CURLOPT_VERBOSE, 1L);
 
-  multi_init(multi);
+  multi_init(m);
 
-  multi_add_handle(multi, curl);
+  multi_add_handle(m, c);
 
   while(running) {
     struct timeval timeout;
@@ -70,7 +71,7 @@ static CURLcode test_lib573(const char *URL)
     timeout.tv_sec = 0;
     timeout.tv_usec = 100000L; /* 100 ms */
 
-    multi_perform(multi, &running);
+    multi_perform(m, &running);
 
     abort_on_test_timeout();
 
@@ -81,7 +82,7 @@ static CURLcode test_lib573(const char *URL)
     FD_ZERO(&fdwrite);
     FD_ZERO(&fdexcep);
 
-    multi_fdset(multi, &fdread, &fdwrite, &fdexcep, &maxfd);
+    multi_fdset(m, &fdread, &fdwrite, &fdexcep, &maxfd);
 
     /* At this point, maxfd is guaranteed to be greater or equal than -1. */
 
@@ -90,21 +91,21 @@ static CURLcode test_lib573(const char *URL)
     abort_on_test_timeout();
   }
 
-  curl_easy_getinfo(curl, CURLINFO_CONNECT_TIME, &connect_time);
+  curl_easy_getinfo(c, CURLINFO_CONNECT_TIME, &connect_time);
   if(connect_time < dbl_epsilon) {
     curl_mfprintf(stderr, "connect time %e is < epsilon %e\n",
                   connect_time, dbl_epsilon);
-    result = TEST_ERR_MAJOR_BAD;
+    res = TEST_ERR_MAJOR_BAD;
   }
 
 test_cleanup:
 
   /* proper cleanup sequence - type PA */
 
-  curl_multi_remove_handle(multi, curl);
-  curl_multi_cleanup(multi);
-  curl_easy_cleanup(curl);
+  curl_multi_remove_handle(m, c);
+  curl_multi_cleanup(m);
+  curl_easy_cleanup(c);
   curl_global_cleanup();
 
-  return result;
+  return res;
 }

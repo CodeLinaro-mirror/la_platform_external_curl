@@ -96,11 +96,10 @@ int main(void)
 
   curl = curl_easy_init();
   if(curl) {
-    CURLcode result;
     curl_easy_setopt(curl, CURLOPT_CONNECT_TO, connect_to);
     curl_easy_setopt(curl, CURLOPT_URL, "https://example.com");
 
-    result = curl_easy_perform(curl);
+    curl_easy_perform(curl);
 
     /* always cleanup */
     curl_easy_cleanup(curl);

@@ -28,24 +28,26 @@
 
 #include "first.h"
 
+#include "memdebug.h"
+
 static CURLcode test_lib583(const char *URL)
 {
   int stillRunning;
-  CURLM *multi = NULL;
+  CURLM *multiHandle = NULL;
   CURL *curl = NULL;
-  CURLcode result = CURLE_OK;
-  CURLMcode mresult;
+  CURLcode res = CURLE_OK;
+  CURLMcode mres;
 
   assert(test_argc >= 4);
 
   global_init(CURL_GLOBAL_ALL);
 
-  multi_init(multi);
+  multi_init(multiHandle);
 
   easy_init(curl);
 
   easy_setopt(curl, CURLOPT_USERPWD, libtest_arg2);
-  easy_setopt(curl, CURLOPT_SSH_PUBLIC_KEYFILE, test_argv[3]);
+  easy_setopt(curl, CURLOPT_SSH_PUBLIC_KEYFILE,  test_argv[3]);
   easy_setopt(curl, CURLOPT_SSH_PRIVATE_KEYFILE, test_argv[4]);
 
   easy_setopt(curl, CURLOPT_UPLOAD, 1L);
@@ -54,23 +56,23 @@ static CURLcode test_lib583(const char *URL)
   easy_setopt(curl, CURLOPT_URL, URL);
   easy_setopt(curl, CURLOPT_INFILESIZE, 5L);
 
-  multi_add_handle(multi, curl);
+  multi_add_handle(multiHandle, curl);
 
   /* this tests if removing an easy handle immediately after multi
      perform has been called succeeds or not. */
 
   curl_mfprintf(stderr, "curl_multi_perform()...\n");
 
-  multi_perform(multi, &stillRunning);
+  multi_perform(multiHandle, &stillRunning);
 
   curl_mfprintf(stderr, "curl_multi_perform() succeeded\n");
 
   curl_mfprintf(stderr, "curl_multi_remove_handle()...\n");
-  mresult = curl_multi_remove_handle(multi, curl);
-  if(mresult) {
+  mres = curl_multi_remove_handle(multiHandle, curl);
+  if(mres) {
     curl_mfprintf(stderr, "curl_multi_remove_handle() failed, with code %d\n",
-                  mresult);
-    result = TEST_ERR_MULTI;
+                  mres);
+    res = TEST_ERR_MULTI;
   }
   else
     curl_mfprintf(stderr, "curl_multi_remove_handle() succeeded\n");
@@ -80,8 +82,8 @@ test_cleanup:
   /* undocumented cleanup sequence - type UB */
 
   curl_easy_cleanup(curl);
-  curl_multi_cleanup(multi);
+  curl_multi_cleanup(multiHandle);
   curl_global_cleanup();
 
-  return result;
+  return res;
 }

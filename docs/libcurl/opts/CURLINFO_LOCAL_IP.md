@@ -17,7 +17,7 @@ Added-in: 7.21.0
 
 # NAME
 
-CURLINFO_LOCAL_IP - local IP address of last connection
+CURLINFO_LOCAL_IP - get local IP address of last connection
 
 # SYNOPSIS
 
@@ -35,9 +35,9 @@ with this **curl** handle. This string may be IPv6 when that is enabled. Note
 that you get a pointer to a memory area that is reused at next request so you
 need to copy the string if you want to keep the information.
 
-The **ip** pointer is NULL or points to private memory. You **must not** free
-it. The memory gets freed automatically when you call curl_easy_cleanup(3) on
-the corresponding curl handle.
+The **ip** pointer is NULL or points to private memory. You MUST NOT free - it
+gets freed when you call curl_easy_cleanup(3) on the corresponding CURL
+handle.
 
 # %PROTOCOLS%
 
@@ -47,15 +47,15 @@ the corresponding curl handle.
 int main(void)
 {
   char *ip;
-  CURLcode result;
+  CURLcode res;
   CURL *curl = curl_easy_init();
 
   curl_easy_setopt(curl, CURLOPT_URL, "https://example.com");
 
   /* Perform the transfer */
-  result = curl_easy_perform(curl);
+  res = curl_easy_perform(curl);
   /* Check for errors */
-  if((result == CURLE_OK) &&
+  if((res == CURLE_OK) &&
      !curl_easy_getinfo(curl, CURLINFO_LOCAL_IP, &ip) && ip) {
     printf("Local IP: %s\n", ip);
   }

@@ -147,7 +147,6 @@ DPAGES = \
   keepalive-time.md \
   key-type.md \
   key.md \
-  knownhosts.md \
   krb.md \
   libcurl.md \
   limit-rate.md \
@@ -212,7 +211,6 @@ DPAGES = \
   proxy-digest.md \
   proxy-header.md \
   proxy-http2.md \
-  proxy-http3.md \
   proxy-insecure.md \
   proxy-key-type.md \
   proxy-key.md \

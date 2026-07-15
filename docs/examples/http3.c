@@ -22,20 +22,16 @@
  *
  ***************************************************************************/
 /* <DESC>
- * Simple HTTP/3 GET
+ * Very simple HTTP/3 GET
  * </DESC>
  */
 #include <stdio.h>
-
 #include <curl/curl.h>
 
 int main(void)
 {
   CURL *curl;
-
-  CURLcode result = curl_global_init(CURL_GLOBAL_ALL);
-  if(result != CURLE_OK)
-    return (int)result;
+  CURLcode res;
 
   curl = curl_easy_init();
   if(curl) {
@@ -44,16 +40,15 @@ int main(void)
     /* Use HTTP/3 but fallback to earlier HTTP if necessary */
     curl_easy_setopt(curl, CURLOPT_HTTP_VERSION, CURL_HTTP_VERSION_3);
 
-    /* Perform the request, result gets the return code */
-    result = curl_easy_perform(curl);
+    /* Perform the request, res gets the return code */
+    res = curl_easy_perform(curl);
     /* Check for errors */
-    if(result != CURLE_OK)
+    if(res != CURLE_OK)
       fprintf(stderr, "curl_easy_perform() failed: %s\n",
-              curl_easy_strerror(result));
+              curl_easy_strerror(res));
 
     /* always cleanup */
     curl_easy_cleanup(curl);
   }
-  curl_global_cleanup();
   return 0;
 }

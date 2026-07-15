@@ -23,6 +23,8 @@
  ***************************************************************************/
 #include "first.h"
 
+#include "memdebug.h"
+
 /*
  * Test case for below scenario:
  *   - Connect to an FTP server using CONNECT_ONLY option
@@ -34,9 +36,9 @@
 
 static CURLcode test_lib597(const char *URL)
 {
-  CURL *curl = NULL;
+  CURL *easy = NULL;
   CURLM *multi = NULL;
-  CURLcode result = CURLE_OK;
+  CURLcode res = CURLE_OK;
   int running;
   int msgs_left;
   CURLMsg *msg;
@@ -45,19 +47,19 @@ static CURLcode test_lib597(const char *URL)
 
   global_init(CURL_GLOBAL_ALL);
 
-  easy_init(curl);
+  easy_init(easy);
 
   multi_init(multi);
 
   /* go verbose */
-  easy_setopt(curl, CURLOPT_VERBOSE, 1L);
+  easy_setopt(easy, CURLOPT_VERBOSE, 1L);
 
   /* specify target */
-  easy_setopt(curl, CURLOPT_URL, URL);
+  easy_setopt(easy, CURLOPT_URL, URL);
 
-  easy_setopt(curl, CURLOPT_CONNECT_ONLY, 1L);
+  easy_setopt(easy, CURLOPT_CONNECT_ONLY, 1L);
 
-  multi_add_handle(multi, curl);
+  multi_add_handle(multi, easy);
 
   for(;;) {
     struct timeval interval;
@@ -94,11 +96,11 @@ static CURLcode test_lib597(const char *URL)
 #else
       itimeout = (int)timeout;
 #endif
-      interval.tv_sec = itimeout / 1000;
-      interval.tv_usec = (itimeout % 1000) * 1000;
+      interval.tv_sec = itimeout/1000;
+      interval.tv_usec = (itimeout%1000)*1000;
     }
     else {
-      interval.tv_sec = (TEST_HANG_TIMEOUT / 1000) - 1;
+      interval.tv_sec = TEST_HANG_TIMEOUT/1000 - 1;
       interval.tv_usec = 0;
     }
 
@@ -109,17 +111,17 @@ static CURLcode test_lib597(const char *URL)
 
   msg = curl_multi_info_read(multi, &msgs_left);
   if(msg)
-    result = msg->data.result;
+    res = msg->data.result;
 
-  multi_remove_handle(multi, curl);
+  multi_remove_handle(multi, easy);
 
 test_cleanup:
 
   /* undocumented cleanup sequence - type UA */
 
   curl_multi_cleanup(multi);
-  curl_easy_cleanup(curl);
+  curl_easy_cleanup(easy);
   curl_global_cleanup();
 
-  return result;
+  return res;
 }

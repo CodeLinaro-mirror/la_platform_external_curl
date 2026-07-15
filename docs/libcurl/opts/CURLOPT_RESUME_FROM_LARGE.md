@@ -51,7 +51,6 @@ int main(void)
 {
   CURL *curl = curl_easy_init();
   if(curl) {
-    CURLcode result;
     curl_off_t resume_position = 1234; /* get it somehow */
     curl_off_t file_size = 9876; /* get it somehow as well */
 
@@ -67,8 +66,7 @@ int main(void)
     curl_easy_setopt(curl, CURLOPT_INFILESIZE_LARGE, file_size);
 
     /* Perform the request */
-    result = curl_easy_perform(curl);
-    curl_easy_cleanup(curl);
+    curl_easy_perform(curl);
   }
 }
 ~~~

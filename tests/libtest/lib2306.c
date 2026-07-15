@@ -26,24 +26,24 @@
 static CURLcode test_lib2306(const char *URL)
 {
   /* first a fine GET response, then a bad one */
-  CURL *curl;
-  CURLcode result = CURLE_OK;
+  CURL *cl;
+  CURLcode res = CURLE_OK;
 
   global_init(CURL_GLOBAL_ALL);
 
-  easy_init(curl);
-  easy_setopt(curl, CURLOPT_URL, URL);
-  easy_setopt(curl, CURLOPT_VERBOSE, 1L);
-  result = curl_easy_perform(curl);
-  if(result)
+  easy_init(cl);
+  easy_setopt(cl, CURLOPT_URL, URL);
+  easy_setopt(cl, CURLOPT_VERBOSE, 1L);
+  res = curl_easy_perform(cl);
+  if(res)
     goto test_cleanup;
 
   /* reuse handle, do a second transfer */
-  easy_setopt(curl, CURLOPT_URL, libtest_arg2);
-  result = curl_easy_perform(curl);
+  easy_setopt(cl, CURLOPT_URL, libtest_arg2);
+  res = curl_easy_perform(cl);
 
 test_cleanup:
-  curl_easy_cleanup(curl);
+  curl_easy_cleanup(cl);
   curl_global_cleanup();
-  return result;
+  return res;
 }

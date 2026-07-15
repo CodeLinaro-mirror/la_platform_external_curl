@@ -23,17 +23,19 @@
  ***************************************************************************/
 #include "first.h"
 
+#include "testutil.h"
+#include "memdebug.h"
+
 /*
  * Test the Client->Server ANNOUNCE functionality (PUT style)
  */
 static CURLcode test_lib568(const char *URL)
 {
-  CURLcode result;
+  CURLcode res;
   CURL *curl;
-  char errbuf[STRERROR_LEN];
   int sdp;
   FILE *sdpf = NULL;
-  curlx_struct_stat file_info;
+  struct_stat file_info;
   char *stream_uri = NULL;
   int request = 1;
   struct curl_slist *custom_headers = NULL;
@@ -50,118 +52,114 @@ static CURLcode test_lib568(const char *URL)
     return TEST_ERR_MAJOR_BAD;
   }
 
-  easy_setopt(curl, CURLOPT_HEADERDATA, stdout);
-  easy_setopt(curl, CURLOPT_WRITEDATA, stdout);
+  test_setopt(curl, CURLOPT_HEADERDATA, stdout);
+  test_setopt(curl, CURLOPT_WRITEDATA, stdout);
 
-  easy_setopt(curl, CURLOPT_URL, URL);
+  test_setopt(curl, CURLOPT_URL, URL);
 
   stream_uri = tutil_suburl(URL, request++);
   if(!stream_uri) {
-    result = TEST_ERR_MAJOR_BAD;
+    res = TEST_ERR_MAJOR_BAD;
     goto test_cleanup;
   }
-  easy_setopt(curl, CURLOPT_RTSP_STREAM_URI, stream_uri);
+  test_setopt(curl, CURLOPT_RTSP_STREAM_URI, stream_uri);
   curl_free(stream_uri);
   stream_uri = NULL;
 
-  sdp = curlx_open(libtest_arg2, O_RDONLY);
+  sdp = open(libtest_arg2, O_RDONLY);
   if(sdp == -1) {
-    curl_mfprintf(stderr, "open() failed with error (%d) %s\n",
-                  errno, curlx_strerror(errno, errbuf, sizeof(errbuf)));
-    curl_mfprintf(stderr, "Error opening file '%s'\n", libtest_arg2);
-    result = TEST_ERR_MAJOR_BAD;
+    curl_mfprintf(stderr, "can't open %s\n", libtest_arg2);
+    res = TEST_ERR_MAJOR_BAD;
     goto test_cleanup;
   }
-  curlx_fstat(sdp, &file_info);
-  curlx_close(sdp);
+  fstat(sdp, &file_info);
+  close(sdp);
 
-  sdpf = curlx_fopen(libtest_arg2, "rb");
+  sdpf = fopen(libtest_arg2, "rb");
   if(!sdpf) {
-    curl_mfprintf(stderr, "fopen() failed with error (%d) %s\n",
-                  errno, curlx_strerror(errno, errbuf, sizeof(errbuf)));
-    curl_mfprintf(stderr, "Error opening file '%s'\n", libtest_arg2);
-    result = TEST_ERR_MAJOR_BAD;
+    curl_mfprintf(stderr, "can't fopen %s\n", libtest_arg2);
+    res = TEST_ERR_MAJOR_BAD;
     goto test_cleanup;
   }
-  easy_setopt(curl, CURLOPT_RTSP_REQUEST, CURL_RTSPREQ_ANNOUNCE);
+  test_setopt(curl, CURLOPT_RTSP_REQUEST, CURL_RTSPREQ_ANNOUNCE);
 
-  easy_setopt(curl, CURLOPT_READDATA, sdpf);
-  easy_setopt(curl, CURLOPT_UPLOAD, 1L);
-  easy_setopt(curl, CURLOPT_INFILESIZE_LARGE, (curl_off_t)file_info.st_size);
-  easy_setopt(curl, CURLOPT_VERBOSE, 1L);
+  test_setopt(curl, CURLOPT_READDATA, sdpf);
+  test_setopt(curl, CURLOPT_UPLOAD, 1L);
+  test_setopt(curl, CURLOPT_INFILESIZE_LARGE, (curl_off_t) file_info.st_size);
+  test_setopt(curl, CURLOPT_VERBOSE, 1L);
 
   /* Do the ANNOUNCE */
-  result = curl_easy_perform(curl);
-  if(result)
+  res = curl_easy_perform(curl);
+  if(res)
     goto test_cleanup;
 
-  easy_setopt(curl, CURLOPT_UPLOAD, 0L);
-  curlx_fclose(sdpf);
+  test_setopt(curl, CURLOPT_UPLOAD, 0L);
+  fclose(sdpf);
   sdpf = NULL;
 
   /* Make sure we can do a normal request now */
   stream_uri = tutil_suburl(URL, request++);
   if(!stream_uri) {
-    result = TEST_ERR_MAJOR_BAD;
+    res = TEST_ERR_MAJOR_BAD;
     goto test_cleanup;
   }
-  easy_setopt(curl, CURLOPT_RTSP_STREAM_URI, stream_uri);
+  test_setopt(curl, CURLOPT_RTSP_STREAM_URI, stream_uri);
   curl_free(stream_uri);
   stream_uri = NULL;
 
-  easy_setopt(curl, CURLOPT_RTSP_REQUEST, CURL_RTSPREQ_DESCRIBE);
-  result = curl_easy_perform(curl);
-  if(result)
+  test_setopt(curl, CURLOPT_RTSP_REQUEST, CURL_RTSPREQ_DESCRIBE);
+  res = curl_easy_perform(curl);
+  if(res)
     goto test_cleanup;
 
   /* Now do a POST style one */
 
   stream_uri = tutil_suburl(URL, request++);
   if(!stream_uri) {
-    result = TEST_ERR_MAJOR_BAD;
+    res = TEST_ERR_MAJOR_BAD;
     goto test_cleanup;
   }
-  easy_setopt(curl, CURLOPT_RTSP_STREAM_URI, stream_uri);
+  test_setopt(curl, CURLOPT_RTSP_STREAM_URI, stream_uri);
   curl_free(stream_uri);
   stream_uri = NULL;
 
   custom_headers = curl_slist_append(custom_headers,
                                      "Content-Type: posty goodness");
   if(!custom_headers) {
-    result = TEST_ERR_MAJOR_BAD;
+    res = TEST_ERR_MAJOR_BAD;
     goto test_cleanup;
   }
-  easy_setopt(curl, CURLOPT_RTSPHEADER, custom_headers);
-  easy_setopt(curl, CURLOPT_RTSP_REQUEST, CURL_RTSPREQ_ANNOUNCE);
-  easy_setopt(curl, CURLOPT_POSTFIELDS,
+  test_setopt(curl, CURLOPT_RTSPHEADER, custom_headers);
+  test_setopt(curl, CURLOPT_RTSP_REQUEST, CURL_RTSPREQ_ANNOUNCE);
+  test_setopt(curl, CURLOPT_POSTFIELDS,
               "postyfield=postystuff&project=curl\n");
 
-  result = curl_easy_perform(curl);
-  if(result)
+  res = curl_easy_perform(curl);
+  if(res)
     goto test_cleanup;
 
-  easy_setopt(curl, CURLOPT_POSTFIELDS, NULL);
-  easy_setopt(curl, CURLOPT_RTSPHEADER, NULL);
+  test_setopt(curl, CURLOPT_POSTFIELDS, NULL);
+  test_setopt(curl, CURLOPT_RTSPHEADER, NULL);
   curl_slist_free_all(custom_headers);
   custom_headers = NULL;
 
   /* Make sure we can do a normal request now */
   stream_uri = tutil_suburl(URL, request++);
   if(!stream_uri) {
-    result = TEST_ERR_MAJOR_BAD;
+    res = TEST_ERR_MAJOR_BAD;
     goto test_cleanup;
   }
-  easy_setopt(curl, CURLOPT_RTSP_STREAM_URI, stream_uri);
+  test_setopt(curl, CURLOPT_RTSP_STREAM_URI, stream_uri);
   curl_free(stream_uri);
   stream_uri = NULL;
 
-  easy_setopt(curl, CURLOPT_RTSP_REQUEST, CURL_RTSPREQ_OPTIONS);
-  result = curl_easy_perform(curl);
+  test_setopt(curl, CURLOPT_RTSP_REQUEST, CURL_RTSPREQ_OPTIONS);
+  res = curl_easy_perform(curl);
 
 test_cleanup:
 
   if(sdpf)
-    curlx_fclose(sdpf);
+    fclose(sdpf);
 
   curl_free(stream_uri);
 
@@ -171,5 +169,5 @@ test_cleanup:
   curl_easy_cleanup(curl);
   curl_global_cleanup();
 
-  return result;
+  return res;
 }

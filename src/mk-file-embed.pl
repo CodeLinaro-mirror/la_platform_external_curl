@@ -39,8 +39,10 @@ print <<HEAD
  * NEVER EVER edit this manually, fix the mk-file-embed.pl script instead!
  */
 /* !checksrc! disable COPYRIGHT all */
-#include "tool_setup.h"
-
+#ifndef CURL_DECLARED_${varname_upper}
+#define CURL_DECLARED_${varname_upper}
+extern const unsigned char ${varname}[];
+#endif
 const unsigned char ${varname}[] = {
 HEAD
     ;

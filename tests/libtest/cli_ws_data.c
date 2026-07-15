@@ -24,12 +24,14 @@
 #include "first.h"
 
 #include "testtrace.h"
+#include "memdebug.h"
 
 #ifndef CURL_DISABLE_WEBSOCKETS
 
-static CURLcode test_ws_data_m2_check_recv(const struct curl_ws_frame *frame,
-                                           size_t r_offset, size_t nread,
-                                           size_t exp_len)
+static CURLcode
+test_ws_data_m2_check_recv(const struct curl_ws_frame *frame,
+                           size_t r_offset, size_t nread,
+                           size_t exp_len)
 {
   if(!frame)
     return CURLE_OK;
@@ -37,13 +39,13 @@ static CURLcode test_ws_data_m2_check_recv(const struct curl_ws_frame *frame,
   if(frame->flags & CURLWS_CLOSE) {
     curl_mfprintf(stderr, "recv_data: unexpected CLOSE frame from server, "
                   "got %zu bytes, offset=%zu, rflags %x\n",
-                  nread, r_offset, (unsigned int)frame->flags);
+                  nread, r_offset, frame->flags);
     return CURLE_RECV_ERROR;
   }
   if(!r_offset && !(frame->flags & CURLWS_BINARY)) {
     curl_mfprintf(stderr, "recv_data: wrong frame, got %zu bytes, offset=%zu, "
                   "rflags %x\n",
-                  nread, r_offset, (unsigned int)frame->flags);
+                  nread, r_offset, frame->flags);
     return CURLE_RECV_ERROR;
   }
   if(frame->offset != (curl_off_t)r_offset) {
@@ -74,17 +76,17 @@ static CURLcode test_ws_data_m2_echo(const char *url,
                                      size_t plen_max)
 {
   CURL *curl = NULL;
-  CURLcode result = CURLE_OK;
+  CURLcode r = CURLE_OK;
   const struct curl_ws_frame *frame;
   size_t len;
   char *send_buf = NULL, *recv_buf = NULL;
   size_t i, scount = count, rcount = count;
   int rblock, sblock;
 
-  send_buf = curlx_calloc(1, plen_max + 1);
-  recv_buf = curlx_calloc(1, plen_max + 1);
+  send_buf = calloc(1, plen_max + 1);
+  recv_buf = calloc(1, plen_max + 1);
   if(!send_buf || !recv_buf) {
-    result = CURLE_OUT_OF_MEMORY;
+    r = CURLE_OUT_OF_MEMORY;
     goto out;
   }
   for(i = 0; i < plen_max; ++i) {
@@ -93,7 +95,7 @@ static CURLcode test_ws_data_m2_echo(const char *url,
 
   curl = curl_easy_init();
   if(!curl) {
-    result = CURLE_OUT_OF_MEMORY;
+    r = CURLE_OUT_OF_MEMORY;
     goto out;
   }
 
@@ -103,9 +105,9 @@ static CURLcode test_ws_data_m2_echo(const char *url,
   curl_easy_setopt(curl, CURLOPT_USERAGENT, "ws-data");
   curl_easy_setopt(curl, CURLOPT_VERBOSE, 1L);
   curl_easy_setopt(curl, CURLOPT_CONNECT_ONLY, 2L); /* websocket style */
-  result = curl_easy_perform(curl);
-  curl_mfprintf(stderr, "curl_easy_perform() returned %d\n", (int)result);
-  if(result != CURLE_OK)
+  r = curl_easy_perform(curl);
+  curl_mfprintf(stderr, "curl_easy_perform() returned %u\n", (int)r);
+  if(r != CURLE_OK)
     goto out;
 
   for(len = plen_min; len <= plen_max; ++len) {
@@ -116,12 +118,12 @@ static CURLcode test_ws_data_m2_echo(const char *url,
     while(slen || rlen || scount || rcount) {
       sblock = rblock = 1;
       if(slen) {
-        result = curl_ws_send(curl, sbuf, slen, &nwritten, 0, CURLWS_BINARY);
-        sblock = (result == CURLE_AGAIN);
-        if(!result || (result == CURLE_AGAIN)) {
+        r = curl_ws_send(curl, sbuf, slen, &nwritten, 0, CURLWS_BINARY);
+        sblock = (r == CURLE_AGAIN);
+        if(!r || (r == CURLE_AGAIN)) {
           curl_mfprintf(stderr, "curl_ws_send(len=%zu) -> %d, "
-                        "%zu (%" CURL_FORMAT_CURL_OFF_T "/%zu)\n", slen,
-                        (int)result, nwritten, (curl_off_t)(len - slen), len);
+                        "%zu (%" CURL_FORMAT_CURL_OFF_T "/%zu)\n",
+                        slen, r, nwritten, (curl_off_t)(len - slen), len);
           sbuf += nwritten;
           slen -= nwritten;
         }
@@ -136,15 +138,15 @@ static CURLcode test_ws_data_m2_echo(const char *url,
 
       if(rlen) {
         size_t max_recv = (64 * 1024);
-        result = curl_ws_recv(curl, rbuf, (rlen > max_recv) ? max_recv : rlen,
-                              &nread, &frame);
-        if(!result || (result == CURLE_AGAIN)) {
-          rblock = (result == CURLE_AGAIN);
-          curl_mfprintf(stderr, "curl_ws_recv(len=%zu) -> %d, %zu (%ld/%zu)\n",
-                        rlen, (int)result, nread, (long)(len - rlen), len);
-          if(!result) {
-            result = test_ws_data_m2_check_recv(frame, len - rlen, nread, len);
-            if(result)
+        r = curl_ws_recv(curl, rbuf, (rlen > max_recv) ? max_recv : rlen,
+                         &nread, &frame);
+        if(!r || (r == CURLE_AGAIN)) {
+          rblock = (r == CURLE_AGAIN);
+          curl_mfprintf(stderr, "curl_ws_recv(len=%zu) -> %d, %zu (%ld/%zu) "
+                        "\n", rlen, r, nread, (long)(len - rlen), len);
+          if(!r) {
+            r = test_ws_data_m2_check_recv(frame, len - rlen, nread, len);
+            if(r)
               goto out;
           }
           rbuf += nread;
@@ -171,24 +173,24 @@ static CURLcode test_ws_data_m2_echo(const char *url,
                  (const unsigned char *)send_buf, len, FALSE);
       debug_dump("", "received:", stderr,
                  (const unsigned char *)recv_buf, len, FALSE);
-      result = CURLE_RECV_ERROR;
+      r = CURLE_RECV_ERROR;
       goto out;
     }
   }
 
 out:
   if(curl) {
-    if(!result)
+    if(!r)
       ws_close(curl);
     curl_easy_cleanup(curl);
   }
-  curlx_free(send_buf);
-  curlx_free(recv_buf);
-  return result;
+  free(send_buf);
+  free(recv_buf);
+  return r;
 }
 
 struct test_ws_m1_ctx {
-  CURL *curl;
+  CURL *easy;
   char *send_buf;
   char *recv_buf;
   size_t send_len, nsent;
@@ -214,7 +216,7 @@ static size_t test_ws_data_m1_read(char *buf, size_t nitems, size_t buflen,
     goto out;
 
   if(!ctx->frame_reading) {
-    curl_ws_start_frame(ctx->curl, CURLWS_BINARY, ctx->send_len);
+    curl_ws_start_frame(ctx->easy, CURLWS_BINARY, ctx->send_len);
     ctx->frame_reading = TRUE;
   }
 
@@ -285,17 +287,17 @@ static CURLcode test_ws_data_m1_echo(const char *url,
                                      size_t plen_max)
 {
   CURLM *multi = NULL;
-  CURLcode result = CURLE_OK;
+  CURLcode r = CURLE_OK;
   struct test_ws_m1_ctx m1_ctx;
   size_t i, len;
 
   curl_mfprintf(stderr, "test_ws_data_m1_echo(min=%zu, max=%zu)\n",
                 plen_min, plen_max);
   memset(&m1_ctx, 0, sizeof(m1_ctx));
-  m1_ctx.send_buf = curlx_calloc(1, plen_max + 1);
-  m1_ctx.recv_buf = curlx_calloc(1, plen_max + 1);
+  m1_ctx.send_buf = calloc(1, plen_max + 1);
+  m1_ctx.recv_buf = calloc(1, plen_max + 1);
   if(!m1_ctx.send_buf || !m1_ctx.recv_buf) {
-    result = CURLE_OUT_OF_MEMORY;
+    r = CURLE_OUT_OF_MEMORY;
     goto out;
   }
   for(i = 0; i < plen_max; ++i) {
@@ -304,13 +306,13 @@ static CURLcode test_ws_data_m1_echo(const char *url,
 
   multi = curl_multi_init();
   if(!multi) {
-    result = CURLE_OUT_OF_MEMORY;
+    r = CURLE_OUT_OF_MEMORY;
     goto out;
   }
 
-  m1_ctx.curl = curl_easy_init();
-  if(!m1_ctx.curl) {
-    result = CURLE_OUT_OF_MEMORY;
+  m1_ctx.easy = curl_easy_init();
+  if(!m1_ctx.easy) {
+    r = CURLE_OUT_OF_MEMORY;
     goto out;
   }
 
@@ -328,54 +330,55 @@ static CURLcode test_ws_data_m1_echo(const char *url,
     m1_ctx.frames_read = 0;
     m1_ctx.frames_written = 0;
     memset(m1_ctx.recv_buf, 0, plen_max);
-    curl_easy_pause(m1_ctx.curl, CURLPAUSE_CONT);
+    curl_easy_pause(m1_ctx.easy, CURLPAUSE_CONT);
 
-    curl_easy_reset(m1_ctx.curl);
-    curl_easy_setopt(m1_ctx.curl, CURLOPT_URL, url);
+    curl_easy_reset(m1_ctx.easy);
+    curl_easy_setopt(m1_ctx.easy, CURLOPT_URL, url);
     /* use the callback style */
-    curl_easy_setopt(m1_ctx.curl, CURLOPT_USERAGENT, "ws-data");
-    curl_easy_setopt(m1_ctx.curl, CURLOPT_VERBOSE, 1L);
+    curl_easy_setopt(m1_ctx.easy, CURLOPT_USERAGENT, "ws-data");
+    curl_easy_setopt(m1_ctx.easy, CURLOPT_VERBOSE, 1L);
     /* we want to send */
-    curl_easy_setopt(m1_ctx.curl, CURLOPT_UPLOAD, 1L);
-    curl_easy_setopt(m1_ctx.curl, CURLOPT_READFUNCTION, test_ws_data_m1_read);
-    curl_easy_setopt(m1_ctx.curl, CURLOPT_READDATA, &m1_ctx);
-    curl_easy_setopt(m1_ctx.curl, CURLOPT_WRITEFUNCTION,
+    curl_easy_setopt(m1_ctx.easy, CURLOPT_UPLOAD, 1L);
+    curl_easy_setopt(m1_ctx.easy, CURLOPT_READFUNCTION, test_ws_data_m1_read);
+    curl_easy_setopt(m1_ctx.easy, CURLOPT_READDATA, &m1_ctx);
+    curl_easy_setopt(m1_ctx.easy, CURLOPT_WRITEFUNCTION,
                      test_ws_data_m1_write);
-    curl_easy_setopt(m1_ctx.curl, CURLOPT_WRITEDATA, &m1_ctx);
+    curl_easy_setopt(m1_ctx.easy, CURLOPT_WRITEDATA, &m1_ctx);
 
-    curl_multi_add_handle(multi, m1_ctx.curl);
+    curl_multi_add_handle(multi, m1_ctx.easy);
 
     while(1) {
       int still_running; /* keep number of running handles */
-      CURLMcode mresult = curl_multi_perform(multi, &still_running);
+      CURLMcode mc = curl_multi_perform(multi, &still_running);
 
       if(!still_running || (m1_ctx.frames_written >= m1_ctx.nframes)) {
         /* got the full echo back or failed */
         break;
       }
 
-      if(!mresult && still_running) {
-        mresult = curl_multi_poll(multi, NULL, 0, 1, NULL);
+      if(!mc && still_running) {
+        mc = curl_multi_poll(multi, NULL, 0, 1, NULL);
       }
-      if(mresult) {
-        result = CURLE_RECV_ERROR;
+      if(mc) {
+        r = CURLE_RECV_ERROR;
         goto out;
       }
+
     }
 
-    curl_multi_remove_handle(multi, m1_ctx.curl);
+    curl_multi_remove_handle(multi, m1_ctx.easy);
 
     /* check results */
     if(m1_ctx.frames_read < m1_ctx.nframes) {
       curl_mfprintf(stderr, "m1_echo, sent only %d/%d frames\n",
                     m1_ctx.frames_read, m1_ctx.nframes);
-      result = CURLE_SEND_ERROR;
+      r = CURLE_SEND_ERROR;
       goto out;
     }
     if(m1_ctx.frames_written < m1_ctx.frames_read) {
       curl_mfprintf(stderr, "m1_echo, received only %d/%d frames\n",
                     m1_ctx.frames_written, m1_ctx.frames_read);
-      result = CURLE_RECV_ERROR;
+      r = CURLE_RECV_ERROR;
       goto out;
     }
   }
@@ -383,13 +386,14 @@ static CURLcode test_ws_data_m1_echo(const char *url,
 out:
   if(multi)
     curl_multi_cleanup(multi);
-  if(m1_ctx.curl) {
-    curl_easy_cleanup(m1_ctx.curl);
+  if(m1_ctx.easy) {
+    curl_easy_cleanup(m1_ctx.easy);
   }
-  curlx_free(m1_ctx.send_buf);
-  curlx_free(m1_ctx.recv_buf);
-  return result;
+  free(m1_ctx.send_buf);
+  free(m1_ctx.recv_buf);
+  return r;
 }
+
 
 static void test_ws_data_usage(const char *msg)
 {
@@ -407,7 +411,7 @@ static void test_ws_data_usage(const char *msg)
 static CURLcode test_cli_ws_data(const char *URL)
 {
 #ifndef CURL_DISABLE_WEBSOCKETS
-  CURLcode result = CURLE_OK;
+  CURLcode res = CURLE_OK;
   const char *url;
   size_t plen_min = 0, plen_max = 0, count = 1;
   int ch, model = 2;
@@ -415,8 +419,6 @@ static CURLcode test_cli_ws_data(const char *URL)
   (void)URL;
 
   while((ch = cgetopt(test_argc, test_argv, "12c:hm:M:")) != -1) {
-    const char *opt = coptarg;
-    curl_off_t num;
     switch(ch) {
     case '1':
       model = 1;
@@ -426,22 +428,21 @@ static CURLcode test_cli_ws_data(const char *URL)
       break;
     case 'h':
       test_ws_data_usage(NULL);
-      return CURLE_BAD_FUNCTION_ARGUMENT;
+      res = CURLE_BAD_FUNCTION_ARGUMENT;
+      goto cleanup;
     case 'c':
-      if(!curlx_str_number(&opt, &num, LONG_MAX))
-        count = (size_t)num;
+      count = (size_t)strtol(coptarg, NULL, 10);
       break;
     case 'm':
-      if(!curlx_str_number(&opt, &num, LONG_MAX))
-        plen_min = (size_t)num;
+      plen_min = (size_t)strtol(coptarg, NULL, 10);
       break;
     case 'M':
-      if(!curlx_str_number(&opt, &num, LONG_MAX))
-        plen_max = (size_t)num;
+      plen_max = (size_t)strtol(coptarg, NULL, 10);
       break;
     default:
       test_ws_data_usage("invalid option");
-      return CURLE_BAD_FUNCTION_ARGUMENT;
+      res = CURLE_BAD_FUNCTION_ARGUMENT;
+      goto cleanup;
     }
   }
   test_argc -= coptind;
@@ -453,28 +454,27 @@ static CURLcode test_cli_ws_data(const char *URL)
   if(plen_max < plen_min) {
     curl_mfprintf(stderr, "maxlen must be >= minlen, got %zu-%zu\n",
                   plen_min, plen_max);
-    return CURLE_BAD_FUNCTION_ARGUMENT;
+    res = CURLE_BAD_FUNCTION_ARGUMENT;
+    goto cleanup;
   }
 
   if(test_argc != 1) {
     test_ws_data_usage(NULL);
-    return CURLE_BAD_FUNCTION_ARGUMENT;
+    res = CURLE_BAD_FUNCTION_ARGUMENT;
+    goto cleanup;
   }
   url = test_argv[0];
 
-  if(curl_global_init(CURL_GLOBAL_ALL) != CURLE_OK) {
-    curl_mfprintf(stderr, "curl_global_init() failed\n");
-    return (CURLcode)3;
-  }
+  curl_global_init(CURL_GLOBAL_ALL);
 
   if(model == 1)
-    result = test_ws_data_m1_echo(url, plen_min, plen_max);
+    res = test_ws_data_m1_echo(url, plen_min, plen_max);
   else
-    result = test_ws_data_m2_echo(url, count, plen_min, plen_max);
+    res = test_ws_data_m2_echo(url, count, plen_min, plen_max);
 
+cleanup:
   curl_global_cleanup();
-
-  return result;
+  return res;
 
 #else /* !CURL_DISABLE_WEBSOCKETS */
   (void)URL;

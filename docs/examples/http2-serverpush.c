@@ -25,30 +25,21 @@
  * HTTP/2 server push
  * </DESC>
  */
-#ifdef _MSC_VER
-#ifndef _CRT_SECURE_NO_WARNINGS
-#define _CRT_SECURE_NO_WARNINGS  /* for _snprintf(), fopen() */
-#endif
-#endif
-
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
+/* curl stuff */
 #include <curl/curl.h>
+#include <curl/mprintf.h>
 
 #ifndef CURLPIPE_MULTIPLEX
 #error "too old libcurl, cannot do HTTP/2 server push!"
 #endif
 
-#if defined(_MSC_VER) && (_MSC_VER < 1900)
-#define snprintf _snprintf
-#endif
-
-static FILE *out_download;
-
-static void dump(const char *text, const unsigned char *ptr,
-                 size_t size, char nohex)
+static
+void dump(const char *text, unsigned char *ptr, size_t size,
+          char nohex)
 {
   size_t i;
   size_t c;
@@ -84,7 +75,7 @@ static void dump(const char *text, const unsigned char *ptr,
       }
       fprintf(stderr, "%c",
               (ptr[i + c] >= 0x20) && (ptr[i + c] < 0x80) ? ptr[i + c] : '.');
-      /* check again for 0D0A, to avoid an extra \n if it is at width */
+      /* check again for 0D0A, to avoid an extra \n if it's at width */
       if(nohex && (i + c + 2 < size) && ptr[i + c + 1] == 0x0D &&
          ptr[i + c + 2] == 0x0A) {
         i += (c + 3 - width);
@@ -95,11 +86,13 @@ static void dump(const char *text, const unsigned char *ptr,
   }
 }
 
-static int my_trace(CURL *curl, curl_infotype type,
-                    char *data, size_t size, void *userp)
+static
+int my_trace(CURL *handle, curl_infotype type,
+             char *data, size_t size,
+             void *userp)
 {
   const char *text;
-  (void)curl;
+  (void)handle;
   (void)userp;
   switch(type) {
   case CURLINFO_TEXT:
@@ -127,71 +120,71 @@ static int my_trace(CURL *curl, curl_infotype type,
     return 0;
   }
 
-  dump(text, (const unsigned char *)data, size, 1);
+  dump(text, (unsigned char *)data, size, 1);
   return 0;
 }
 
 #define OUTPUTFILE "dl"
 
-static int setup(CURL *curl, const char *url)
+static int setup(CURL *hnd, const char *url)
 {
-  out_download = fopen(OUTPUTFILE, "wb");
-  if(!out_download)
-    return 1; /* failed */
-
-  /* set the same URL */
-  curl_easy_setopt(curl, CURLOPT_URL, url);
-
-  /* HTTP/2 please */
-  curl_easy_setopt(curl, CURLOPT_HTTP_VERSION, CURL_HTTP_VERSION_2_0);
-
-  /* we use a self-signed test server, skip verification during debugging */
-  curl_easy_setopt(curl, CURLOPT_SSL_VERIFYPEER, 0L);
-  curl_easy_setopt(curl, CURLOPT_SSL_VERIFYHOST, 0L);
+  FILE *out = fopen(OUTPUTFILE, "wb");
+  if(!out)
+    /* failed */
+    return 1;
 
   /* write to this file */
-  curl_easy_setopt(curl, CURLOPT_WRITEDATA, out_download);
+  curl_easy_setopt(hnd, CURLOPT_WRITEDATA, out);
+
+  /* set the same URL */
+  curl_easy_setopt(hnd, CURLOPT_URL, url);
 
   /* please be verbose */
-  curl_easy_setopt(curl, CURLOPT_VERBOSE, 1L);
-  curl_easy_setopt(curl, CURLOPT_DEBUGFUNCTION, my_trace);
+  curl_easy_setopt(hnd, CURLOPT_VERBOSE, 1L);
+  curl_easy_setopt(hnd, CURLOPT_DEBUGFUNCTION, my_trace);
 
-#if CURLPIPE_MULTIPLEX > 0
+  /* HTTP/2 please */
+  curl_easy_setopt(hnd, CURLOPT_HTTP_VERSION, CURL_HTTP_VERSION_2_0);
+
+  /* we use a self-signed test server, skip verification during debugging */
+  curl_easy_setopt(hnd, CURLOPT_SSL_VERIFYPEER, 0L);
+  curl_easy_setopt(hnd, CURLOPT_SSL_VERIFYHOST, 0L);
+
+#if (CURLPIPE_MULTIPLEX > 0)
   /* wait for pipe connection to confirm */
-  curl_easy_setopt(curl, CURLOPT_PIPEWAIT, 1L);
+  curl_easy_setopt(hnd, CURLOPT_PIPEWAIT, 1L);
 #endif
   return 0; /* all is good */
 }
 
-static FILE *out_push;
-
 /* called when there is an incoming push */
 static int server_push_callback(CURL *parent,
-                                CURL *curl,
+                                CURL *easy,
                                 size_t num_headers,
                                 struct curl_pushheaders *headers,
                                 void *userp)
 {
-  const char *headp;
+  char *headp;
   size_t i;
   int *transfers = (int *)userp;
   char filename[128];
+  FILE *out;
   static unsigned int count = 0;
 
   (void)parent;
 
-  snprintf(filename, sizeof(filename), "push%u", count++);
+  curl_msnprintf(filename, 128, "push%u", count++);
 
   /* here's a new stream, save it in a new file for each new push */
-  out_push = fopen(filename, "wb");
-  if(!out_push) {
+  out = fopen(filename, "wb");
+  if(!out) {
     /* if we cannot save it, deny it */
     fprintf(stderr, "Failed to create output file for push\n");
     return CURL_PUSH_DENY;
   }
 
   /* write to this file */
-  curl_easy_setopt(curl, CURLOPT_WRITEDATA, out_push);
+  curl_easy_setopt(easy, CURLOPT_WRITEDATA, out);
 
   fprintf(stderr, "**** push callback approves stream %u, got %lu headers!\n",
           count, (unsigned long)num_headers);
@@ -207,58 +200,51 @@ static int server_push_callback(CURL *parent,
   }
 
   (*transfers)++; /* one more */
-
   return CURL_PUSH_OK;
 }
+
 
 /*
  * Download a file over HTTP/2, take care of server push.
  */
-int main(int argc, const char *argv[])
+int main(int argc, char *argv[])
 {
-  CURLcode result;
-  CURL *curl;
-  CURLM *multi;
+  CURL *easy;
+  CURLM *multi_handle;
   int transfers = 1; /* we start with one */
+  struct CURLMsg *m;
   const char *url = "https://localhost:8443/index.html";
 
   if(argc == 2)
     url = argv[1];
 
-  result = curl_global_init(CURL_GLOBAL_ALL);
-  if(result != CURLE_OK)
-    return (int)result;
-
   /* init a multi stack */
-  multi = curl_multi_init();
-  if(!multi)
-    goto error;
+  multi_handle = curl_multi_init();
 
-  curl = curl_easy_init();
+  easy = curl_easy_init();
 
   /* set options */
-  if(!curl || setup(curl, url)) {
+  if(setup(easy, url)) {
     fprintf(stderr, "failed\n");
-    goto error;
+    return 1;
   }
 
-  curl_multi_setopt(multi, CURLMOPT_PIPELINING, CURLPIPE_MULTIPLEX);
-  curl_multi_setopt(multi, CURLMOPT_PUSHFUNCTION, server_push_callback);
-  curl_multi_setopt(multi, CURLMOPT_PUSHDATA, &transfers);
-
   /* add the easy transfer */
-  curl_multi_add_handle(multi, curl);
+  curl_multi_add_handle(multi_handle, easy);
+
+  curl_multi_setopt(multi_handle, CURLMOPT_PIPELINING, CURLPIPE_MULTIPLEX);
+  curl_multi_setopt(multi_handle, CURLMOPT_PUSHFUNCTION, server_push_callback);
+  curl_multi_setopt(multi_handle, CURLMOPT_PUSHDATA, &transfers);
 
   do {
-    struct CURLMsg *m;
     int still_running; /* keep number of running handles */
-    CURLMcode mresult = curl_multi_perform(multi, &still_running);
+    CURLMcode mc = curl_multi_perform(multi_handle, &still_running);
 
     if(still_running)
       /* wait for activity, timeout or "nothing" */
-      mresult = curl_multi_poll(multi, NULL, 0, 1000, NULL);
+      mc = curl_multi_poll(multi_handle, NULL, 0, 1000, NULL);
 
-    if(mresult)
+    if(mc)
       break;
 
     /*
@@ -266,29 +252,22 @@ int main(int argc, const char *argv[])
      * created and added one or more easy handles but we need to clean them up
      * when we are done.
      */
+
     do {
       int msgq = 0;
-      m = curl_multi_info_read(multi, &msgq);
+      m = curl_multi_info_read(multi_handle, &msgq);
       if(m && (m->msg == CURLMSG_DONE)) {
-        curl = m->easy_handle;
+        CURL *e = m->easy_handle;
         transfers--;
-        curl_multi_remove_handle(multi, curl);
-        curl_easy_cleanup(curl);
+        curl_multi_remove_handle(multi_handle, e);
+        curl_easy_cleanup(e);
       }
     } while(m);
 
   } while(transfers); /* as long as we have transfers going */
 
-error:
+  curl_multi_cleanup(multi_handle);
 
-  if(multi)
-    curl_multi_cleanup(multi);
-
-  curl_global_cleanup();
-
-  fclose(out_download);
-  if(out_push)
-    fclose(out_push);
 
   return 0;
 }

@@ -23,6 +23,8 @@
  ***************************************************************************/
 #include "first.h"
 
+#include "memdebug.h"
+
 #define THREADS 2
 
 /* struct containing data of a thread */
@@ -37,58 +39,58 @@ struct t586_userdata {
 };
 
 /* lock callback */
-static void t586_test_lock(CURL *curl, curl_lock_data data,
+static void t586_test_lock(CURL *handle, curl_lock_data data,
                            curl_lock_access laccess, void *useptr)
 {
   const char *what;
   struct t586_userdata *user = (struct t586_userdata *)useptr;
 
-  (void)curl;
+  (void)handle;
   (void)laccess;
 
   switch(data) {
-  case CURL_LOCK_DATA_SHARE:
-    what = "share";
-    break;
-  case CURL_LOCK_DATA_DNS:
-    what = "dns";
-    break;
-  case CURL_LOCK_DATA_COOKIE:
-    what = "cookie";
-    break;
-  case CURL_LOCK_DATA_SSL_SESSION:
-    what = "ssl_session";
-    break;
-  default:
-    curl_mfprintf(stderr, "lock: no such data: %d\n", (int)data);
-    return;
+    case CURL_LOCK_DATA_SHARE:
+      what = "share";
+      break;
+    case CURL_LOCK_DATA_DNS:
+      what = "dns";
+      break;
+    case CURL_LOCK_DATA_COOKIE:
+      what = "cookie";
+      break;
+    case CURL_LOCK_DATA_SSL_SESSION:
+      what = "ssl_session";
+      break;
+    default:
+      curl_mfprintf(stderr, "lock: no such data: %d\n", data);
+      return;
   }
   curl_mprintf("lock:   %-6s [%s]: %d\n", what, user->text, user->counter);
   user->counter++;
 }
 
 /* unlock callback */
-static void t586_test_unlock(CURL *curl, curl_lock_data data, void *useptr)
+static void t586_test_unlock(CURL *handle, curl_lock_data data, void *useptr)
 {
   const char *what;
   struct t586_userdata *user = (struct t586_userdata *)useptr;
-  (void)curl;
+  (void)handle;
   switch(data) {
-  case CURL_LOCK_DATA_SHARE:
-    what = "share";
-    break;
-  case CURL_LOCK_DATA_DNS:
-    what = "dns";
-    break;
-  case CURL_LOCK_DATA_COOKIE:
-    what = "cookie";
-    break;
-  case CURL_LOCK_DATA_SSL_SESSION:
-    what = "ssl_session";
-    break;
-  default:
-    curl_mfprintf(stderr, "unlock: no such data: %d\n", (int)data);
-    return;
+    case CURL_LOCK_DATA_SHARE:
+      what = "share";
+      break;
+    case CURL_LOCK_DATA_DNS:
+      what = "dns";
+      break;
+    case CURL_LOCK_DATA_COOKIE:
+      what = "cookie";
+      break;
+    case CURL_LOCK_DATA_SSL_SESSION:
+      what = "ssl_session";
+      break;
+    default:
+      curl_mfprintf(stderr, "unlock: no such data: %d\n", data);
+      return;
   }
   curl_mprintf("unlock: %-6s [%s]: %d\n", what, user->text, user->counter);
   user->counter++;
@@ -97,8 +99,8 @@ static void t586_test_unlock(CURL *curl, curl_lock_data data, void *useptr)
 /* the dummy thread function */
 static void *t586_test_fire(void *ptr)
 {
-  CURLcode result;
-  struct t586_Tdata *tdata = (struct t586_Tdata *)ptr;
+  CURLcode code;
+  struct t586_Tdata *tdata = (struct t586_Tdata*)ptr;
   CURL *curl;
 
   curl = curl_easy_init();
@@ -108,17 +110,17 @@ static void *t586_test_fire(void *ptr)
   }
 
   curl_easy_setopt(curl, CURLOPT_SSL_VERIFYPEER, 0L);
-  curl_easy_setopt(curl, CURLOPT_VERBOSE, 1L);
-  curl_easy_setopt(curl, CURLOPT_URL, tdata->url);
+  curl_easy_setopt(curl, CURLOPT_VERBOSE,    1L);
+  curl_easy_setopt(curl, CURLOPT_URL,        tdata->url);
   curl_mprintf("CURLOPT_SHARE\n");
   curl_easy_setopt(curl, CURLOPT_SHARE, tdata->share);
 
   curl_mprintf("PERFORM\n");
-  result = curl_easy_perform(curl);
-  if(result != CURLE_OK) {
+  code = curl_easy_perform(curl);
+  if(code != CURLE_OK) {
     int i = 0;
-    curl_mfprintf(stderr, "perform URL '%s' repeat %d failed, curlcode %d\n",
-                  tdata->url, i, (int)result);
+    curl_mfprintf(stderr, "perform url '%s' repeat %d failed, curlcode %d\n",
+                  tdata->url, i, code);
   }
 
   curl_mprintf("CLEANUP\n");
@@ -130,7 +132,7 @@ static void *t586_test_fire(void *ptr)
 /* test function */
 static CURLcode test_lib586(const char *URL)
 {
-  CURLcode result = CURLE_OK;
+  CURLcode res = CURLE_OK;
   CURLSHcode scode = CURLSHE_OK;
   struct t586_Tdata tdata;
   CURL *curl;
@@ -181,17 +183,19 @@ static CURLcode test_lib586(const char *URL)
     return TEST_ERR_MAJOR_BAD;
   }
 
+
   /* start treads */
   for(i = 1; i <= THREADS; i++) {
 
     /* set thread data */
-    tdata.url = URL;
+    tdata.url   = URL;
     tdata.share = share;
 
     /* simulate thread, direct call of "thread" function */
-    curl_mprintf("*** run %d\n", i);
+    curl_mprintf("*** run %d\n",i);
     t586_test_fire(&tdata);
   }
+
 
   /* fetch another one */
   curl_mprintf("*** run %d\n", i);
@@ -203,12 +207,12 @@ static CURLcode test_lib586(const char *URL)
     return TEST_ERR_MAJOR_BAD;
   }
 
-  easy_setopt(curl, CURLOPT_URL, URL);
+  test_setopt(curl, CURLOPT_URL, URL);
   curl_mprintf("CURLOPT_SHARE\n");
-  easy_setopt(curl, CURLOPT_SHARE, share);
+  test_setopt(curl, CURLOPT_SHARE, share);
 
   curl_mprintf("PERFORM\n");
-  result = curl_easy_perform(curl);
+  res = curl_easy_perform(curl);
 
   /* try to free share, expect to fail because share is in use */
   curl_mprintf("try SHARE_CLEANUP...\n");
@@ -232,10 +236,10 @@ test_cleanup:
   scode = curl_share_cleanup(share);
   if(scode != CURLSHE_OK)
     curl_mfprintf(stderr, "curl_share_cleanup failed, code errno %d\n",
-                  (int)scode);
+                  scode);
 
   curl_mprintf("GLOBAL_CLEANUP\n");
   curl_global_cleanup();
 
-  return result;
+  return res;
 }

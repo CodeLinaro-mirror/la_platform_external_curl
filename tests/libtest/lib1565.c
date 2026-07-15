@@ -23,13 +23,16 @@
  ***************************************************************************/
 #include "first.h"
 
-#ifdef HAVE_THREADS_POSIX
+#include "memdebug.h"
 
-#define CONN_NUM                3
+#ifdef HAVE_PTHREAD_H
+#include <pthread.h>
+
+#define CONN_NUM 3
 #define TIME_BETWEEN_START_SECS 2
 
 static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
-static CURL *pending_curls[CONN_NUM];
+static CURL *pending_handles[CONN_NUM];
 static int pending_num = 0;
 static CURLcode t1565_test_failure = CURLE_OK;
 
@@ -38,8 +41,8 @@ static const char *t1565_url;
 
 static void *t1565_run_thread(void *ptr)
 {
-  CURL *curl = NULL;
-  CURLcode result = CURLE_OK;
+  CURL *easy = NULL;
+  CURLcode res = CURLE_OK;
   int i;
 
   (void)ptr;
@@ -47,10 +50,10 @@ static void *t1565_run_thread(void *ptr)
   for(i = 0; i < CONN_NUM; i++) {
     curlx_wait_ms(TIME_BETWEEN_START_SECS * 1000);
 
-    easy_init(curl);
+    easy_init(easy);
 
-    easy_setopt(curl, CURLOPT_URL, t1565_url);
-    easy_setopt(curl, CURLOPT_VERBOSE, 0L);
+    easy_setopt(easy, CURLOPT_URL, t1565_url);
+    easy_setopt(easy, CURLOPT_VERBOSE, 0L);
 
     pthread_mutex_lock(&lock);
 
@@ -59,9 +62,9 @@ static void *t1565_run_thread(void *ptr)
       goto test_cleanup;
     }
 
-    pending_curls[pending_num] = curl;
+    pending_handles[pending_num] = easy;
     pending_num++;
-    curl = NULL;
+    easy = NULL;
 
     pthread_mutex_unlock(&lock);
 
@@ -70,12 +73,12 @@ static void *t1565_run_thread(void *ptr)
 
 test_cleanup:
 
-  curl_easy_cleanup(curl);
+  curl_easy_cleanup(easy);
 
   pthread_mutex_lock(&lock);
 
   if(!t1565_test_failure)
-    t1565_test_failure = result;
+    t1565_test_failure = res;
 
   pthread_mutex_unlock(&lock);
 
@@ -87,13 +90,13 @@ static CURLcode test_lib1565(const char *URL)
   int still_running;
   int num;
   int i;
-  int rc;
-  CURLcode result = CURLE_OK;
-  CURL *started_curls[CONN_NUM];
+  int result;
+  CURLcode res = CURLE_OK;
+  CURL *started_handles[CONN_NUM];
   int started_num = 0;
   int finished_num = 0;
-  pthread_t tid = 0;
-  bool tid_valid = FALSE;
+  pthread_t tid;
+  bool tid_valid = false;
   struct CURLMsg *message;
 
   start_test_timing();
@@ -104,13 +107,12 @@ static CURLcode test_lib1565(const char *URL)
 
   t1565_url = URL;
 
-  rc = pthread_create(&tid, NULL, t1565_run_thread, NULL);
-  if(!rc)
-    tid_valid = TRUE;
+  result = pthread_create(&tid, NULL, t1565_run_thread, NULL);
+  if(!result)
+    tid_valid = true;
   else {
-    curl_mfprintf(stderr, "%s:%d Could not create thread, errno %d\n",
-                  __FILE__, __LINE__, rc);
-    result = CURLE_FAILED_INIT;
+    curl_mfprintf(stderr, "%s:%d Couldn't create thread, errno %d\n",
+                  __FILE__, __LINE__, result);
     goto test_cleanup;
   }
 
@@ -121,17 +123,17 @@ static CURLcode test_lib1565(const char *URL)
 
     while((message = curl_multi_info_read(testmulti, &num))) {
       if(message->msg == CURLMSG_DONE) {
-        result = message->data.result;
-        if(result)
+        res = message->data.result;
+        if(res)
           goto test_cleanup;
         multi_remove_handle(testmulti, message->easy_handle);
         finished_num++;
       }
       else {
         curl_mfprintf(stderr,
-                      "%s:%d Got an unexpected message from curl: %d\n",
-                      __FILE__, __LINE__, (int)message->msg);
-        result = TEST_ERR_MAJOR_BAD;
+                      "%s:%d Got an unexpected message from curl: %i\n",
+                      __FILE__, __LINE__, message->msg);
+        res = TEST_ERR_MAJOR_BAD;
         goto test_cleanup;
       }
 
@@ -148,13 +150,13 @@ static CURLcode test_lib1565(const char *URL)
     pthread_mutex_lock(&lock);
 
     while(pending_num > 0) {
-      res_multi_add_handle(testmulti, pending_curls[pending_num - 1]);
-      if(result) {
+      res_multi_add_handle(testmulti, pending_handles[pending_num - 1]);
+      if(res) {
         pthread_mutex_unlock(&lock);
         goto test_cleanup;
       }
 
-      started_curls[started_num] = pending_curls[pending_num - 1];
+      started_handles[started_num] = pending_handles[pending_num - 1];
       started_num++;
       pending_num--;
     }
@@ -180,7 +182,7 @@ test_cleanup:
 
   pthread_mutex_lock(&lock);
   if(!t1565_test_failure)
-    t1565_test_failure = result;
+    t1565_test_failure = res;
   pthread_mutex_unlock(&lock);
 
   if(tid_valid)
@@ -188,15 +190,15 @@ test_cleanup:
 
   curl_multi_cleanup(testmulti);
   for(i = 0; i < pending_num; i++)
-    curl_easy_cleanup(pending_curls[i]);
+    curl_easy_cleanup(pending_handles[i]);
   for(i = 0; i < started_num; i++)
-    curl_easy_cleanup(started_curls[i]);
+    curl_easy_cleanup(started_handles[i]);
   curl_global_cleanup();
 
   return t1565_test_failure;
 }
 
-#else /* without pthread, this test does not work */
+#else /* without pthread, this test doesn't work */
 static CURLcode test_lib1565(const char *URL)
 {
   (void)URL;

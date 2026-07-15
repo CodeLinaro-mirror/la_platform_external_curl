@@ -28,20 +28,28 @@
 #include "curl_setup.h"
 
 #if !defined(CURL_DISABLE_HTTP) && !defined(CURL_DISABLE_HSTS)
+#include <curl/curl.h>
 #include "urldata.h"
 #include "llist.h"
 #include "hsts.h"
-#include "curl_fopen.h"
 #include "curl_get_line.h"
+#include "sendf.h"
 #include "parsedate.h"
-#include "curl_share.h"
+#include "fopen.h"
+#include "rename.h"
+#include "share.h"
+#include "strdup.h"
 #include "curlx/strparse.h"
-#include "curlx/strcopy.h"
 
-#define MAX_HSTS_LINE    4095
+/* The last 3 #include files should be in this order */
+#include "curl_printf.h"
+#include "curl_memory.h"
+#include "memdebug.h"
+
+#define MAX_HSTS_LINE 4095
 #define MAX_HSTS_HOSTLEN 2048
-#define MAX_HSTS_DATELEN 17
-#define UNLIMITED        "unlimited"
+#define MAX_HSTS_DATELEN 256
+#define UNLIMITED "unlimited"
 
 #if defined(DEBUGBUILD) || defined(UNITTESTS)
 /* to play well with debug builds, we can *set* a fixed time this will
@@ -65,14 +73,18 @@ static time_t hsts_debugtime(void *unused)
 
 struct hsts *Curl_hsts_init(void)
 {
-  struct hsts *h = curlx_calloc(1, sizeof(struct hsts));
+  struct hsts *h = calloc(1, sizeof(struct hsts));
   if(h) {
     Curl_llist_init(&h->list, NULL);
   }
   return h;
 }
 
-#define hsts_free(x) curlx_free(x)
+static void hsts_free(struct stsentry *e)
+{
+  free(CURL_UNCONST(e->host));
+  free(e);
+}
 
 void Curl_hsts_cleanup(struct hsts **hp)
 {
@@ -85,24 +97,10 @@ void Curl_hsts_cleanup(struct hsts **hp)
       n = Curl_node_next(e);
       hsts_free(sts);
     }
-    curlx_free(h->filename);
-    curlx_free(h);
+    free(h->filename);
+    free(h);
     *hp = NULL;
   }
-}
-
-/* append the new entry to the list after possibly removing an old entry
-   first */
-static void hsts_append(struct hsts *h, struct stsentry *sts)
-{
-  if(Curl_llist_count(&h->list) == MAX_HSTS_ENTRIES) {
-    /* It is full. Remove the first entry in the list */
-    struct Curl_llist_node *e = Curl_llist_head(&h->list);
-    struct stsentry *oldsts = Curl_node_elem(e);
-    Curl_node_remove(e);
-    hsts_free(oldsts);
-  }
-  Curl_llist_append(&h->list, sts, &sts->node);
 }
 
 static CURLcode hsts_create(struct hsts *h,
@@ -118,91 +116,23 @@ static CURLcode hsts_create(struct hsts *h,
     /* strip off any trailing dot */
     --hlen;
   if(hlen) {
-    struct stsentry *sts = curlx_calloc(1, sizeof(struct stsentry) + hlen);
+    char *duphost;
+    struct stsentry *sts = calloc(1, sizeof(struct stsentry));
     if(!sts)
       return CURLE_OUT_OF_MEMORY;
-    /* the null-terminator is already there */
-    memcpy(sts->host, hostname, hlen);
+
+    duphost = Curl_memdup0(hostname, hlen);
+    if(!duphost) {
+      free(sts);
+      return CURLE_OUT_OF_MEMORY;
+    }
+
+    sts->host = duphost;
     sts->expires = expires;
     sts->includeSubDomains = subdomains;
-    hsts_append(h, sts);
+    Curl_llist_append(&h->list, sts, &sts->node);
   }
   return CURLE_OK;
-}
-
-/* Copy all live entries from src into dst. Used by curl_easy_duphandle so the
- * clone inherits entries learned at runtime. E.g. Strict-Transport-Security.
- */
-CURLcode Curl_hsts_copy(struct hsts *dst, struct hsts *src)
-{
-  struct Curl_llist_node *e;
-  time_t now = time(NULL);
-  for(e = Curl_llist_head(&src->list); e; e = Curl_node_next(e)) {
-    struct stsentry *sts = Curl_node_elem(e);
-    if(sts->expires > now) {
-      CURLcode result = hsts_create(dst, sts->host, strlen(sts->host),
-                                    sts->includeSubDomains != 0, sts->expires);
-      if(result)
-        return result;
-    }
-  }
-  return CURLE_OK;
-}
-
-/*
- * Return the matching HSTS entry, or NULL if the given hostname is not
- * currently an HSTS one.
- *
- * The 'subdomain' argument tells the function if subdomain matching should be
- * attempted.
- *
- * @unittest 1660
- */
-UNITTEST struct stsentry *hsts_check(struct hsts *h, const char *hostname,
-                                     size_t hlen, bool subdomain);
-UNITTEST struct stsentry *hsts_check(struct hsts *h, const char *hostname,
-                                     size_t hlen, bool subdomain)
-{
-  struct stsentry *bestsub = NULL;
-  if(h) {
-    time_t now = time(NULL);
-    struct Curl_llist_node *e;
-    struct Curl_llist_node *n;
-    size_t blen = 0;
-
-    if((hlen > MAX_HSTS_HOSTLEN) || !hlen)
-      return NULL;
-    if(hostname[hlen - 1] == '.')
-      /* remove the trailing dot */
-      --hlen;
-
-    for(e = Curl_llist_head(&h->list); e; e = n) {
-      struct stsentry *sts = Curl_node_elem(e);
-      size_t ntail;
-      n = Curl_node_next(e);
-      if(sts->expires <= now) {
-        /* remove expired entries */
-        Curl_node_remove(&sts->node);
-        hsts_free(sts);
-        continue;
-      }
-      ntail = strlen(sts->host);
-      if((subdomain && sts->includeSubDomains) && (ntail < hlen)) {
-        size_t offs = hlen - ntail;
-        if((hostname[offs - 1] == '.') &&
-           curl_strnequal(&hostname[offs], sts->host, ntail) &&
-           (ntail > blen)) {
-          /* save the tail match with the longest tail */
-          bestsub = sts;
-          blen = ntail;
-        }
-      }
-      /* avoid curl_strequal because the hostname is not null-terminated */
-      if((hlen == ntail) && curl_strnequal(hostname, sts->host, hlen))
-        return sts;
-    }
-  }
-  return bestsub;
 }
 
 CURLcode Curl_hsts_parse(struct hsts *h, const char *hostname,
@@ -278,7 +208,7 @@ CURLcode Curl_hsts_parse(struct hsts *h, const char *hostname,
 
   if(!expires) {
     /* remove the entry if present verbatim (without subdomain match) */
-    sts = hsts_check(h, hostname, hlen, FALSE);
+    sts = Curl_hsts(h, hostname, hlen, FALSE);
     if(sts) {
       Curl_node_remove(&sts->node);
       hsts_free(sts);
@@ -293,9 +223,9 @@ CURLcode Curl_hsts_parse(struct hsts *h, const char *hostname,
     expires += now;
 
   /* check if it already exists */
-  sts = hsts_check(h, hostname, hlen, FALSE);
+  sts = Curl_hsts(h, hostname, hlen, FALSE);
   if(sts) {
-    /* update these fields */
+    /* just update these fields */
     sts->expires = expires;
     sts->includeSubDomains = subdomains;
   }
@@ -303,6 +233,57 @@ CURLcode Curl_hsts_parse(struct hsts *h, const char *hostname,
     return hsts_create(h, hostname, hlen, subdomains, expires);
 
   return CURLE_OK;
+}
+
+/*
+ * Return TRUE if the given hostname is currently an HSTS one.
+ *
+ * The 'subdomain' argument tells the function if subdomain matching should be
+ * attempted.
+ */
+struct stsentry *Curl_hsts(struct hsts *h, const char *hostname,
+                           size_t hlen, bool subdomain)
+{
+  struct stsentry *bestsub = NULL;
+  if(h) {
+    time_t now = time(NULL);
+    struct Curl_llist_node *e;
+    struct Curl_llist_node *n;
+    size_t blen = 0;
+
+    if((hlen > MAX_HSTS_HOSTLEN) || !hlen)
+      return NULL;
+    if(hostname[hlen-1] == '.')
+      /* remove the trailing dot */
+      --hlen;
+
+    for(e = Curl_llist_head(&h->list); e; e = n) {
+      struct stsentry *sts = Curl_node_elem(e);
+      size_t ntail;
+      n = Curl_node_next(e);
+      if(sts->expires <= now) {
+        /* remove expired entries */
+        Curl_node_remove(&sts->node);
+        hsts_free(sts);
+        continue;
+      }
+      ntail = strlen(sts->host);
+      if((subdomain && sts->includeSubDomains) && (ntail < hlen)) {
+        size_t offs = hlen - ntail;
+        if((hostname[offs-1] == '.') &&
+           curl_strnequal(&hostname[offs], sts->host, ntail) &&
+           (ntail > blen)) {
+          /* save the tail match with the longest tail */
+          bestsub = sts;
+          blen = ntail;
+        }
+      }
+      /* avoid curl_strequal because the host name is not null-terminated */
+      if((hlen == ntail) && curl_strnequal(hostname, sts->host, hlen))
+        return sts;
+    }
+  }
+  return bestsub;
 }
 
 /*
@@ -318,23 +299,24 @@ static CURLcode hsts_push(struct Curl_easy *data,
   struct tm stamp;
   CURLcode result;
 
-  e.name = (char *)sts->host;
+  e.name = (char *)CURL_UNCONST(sts->host);
   e.namelen = strlen(sts->host);
   e.includeSubDomains = sts->includeSubDomains;
 
   if(sts->expires != TIME_T_MAX) {
-    result = curlx_gmtime((time_t)sts->expires, &stamp);
+    result = Curl_gmtime((time_t)sts->expires, &stamp);
     if(result)
       return result;
 
-    curl_msnprintf(e.expire, sizeof(e.expire), "%d%02d%02d %02d:%02d:%02d",
-                   stamp.tm_year + 1900, stamp.tm_mon + 1, stamp.tm_mday,
-                   stamp.tm_hour, stamp.tm_min, stamp.tm_sec);
+    msnprintf(e.expire, sizeof(e.expire), "%d%02d%02d %02d:%02d:%02d",
+              stamp.tm_year + 1900, stamp.tm_mon + 1, stamp.tm_mday,
+              stamp.tm_hour, stamp.tm_min, stamp.tm_sec);
   }
   else
-    curlx_strcopy(e.expire, sizeof(e.expire), STRCONST(UNLIMITED));
+    strcpy(e.expire, UNLIMITED);
 
-  sc = data->set.hsts_write(data, &e, i, data->set.hsts_write_userp);
+  sc = data->set.hsts_write(data, &e, i,
+                            data->set.hsts_write_userp);
   *stop = (sc != CURLSTS_OK);
   return sc == CURLSTS_FAIL ? CURLE_BAD_FUNCTION_ARGUMENT : CURLE_OK;
 }
@@ -346,19 +328,20 @@ static CURLcode hsts_out(struct stsentry *sts, FILE *fp)
 {
   struct tm stamp;
   if(sts->expires != TIME_T_MAX) {
-    CURLcode result = curlx_gmtime((time_t)sts->expires, &stamp);
+    CURLcode result = Curl_gmtime((time_t)sts->expires, &stamp);
     if(result)
       return result;
-    curl_mfprintf(fp, "%s%s \"%d%02d%02d %02d:%02d:%02d\"\n",
-                  sts->includeSubDomains ? "." : "", sts->host,
-                  stamp.tm_year + 1900, stamp.tm_mon + 1, stamp.tm_mday,
-                  stamp.tm_hour, stamp.tm_min, stamp.tm_sec);
+    fprintf(fp, "%s%s \"%d%02d%02d %02d:%02d:%02d\"\n",
+            sts->includeSubDomains ? ".": "", sts->host,
+            stamp.tm_year + 1900, stamp.tm_mon + 1, stamp.tm_mday,
+            stamp.tm_hour, stamp.tm_min, stamp.tm_sec);
   }
   else
-    curl_mfprintf(fp, "%s%s \"%s\"\n",
-                  sts->includeSubDomains ? "." : "", sts->host, UNLIMITED);
+    fprintf(fp, "%s%s \"%s\"\n",
+            sts->includeSubDomains ? ".": "", sts->host, UNLIMITED);
   return CURLE_OK;
 }
+
 
 /*
  * Curl_https_save() writes the HSTS cache to file and callback.
@@ -396,14 +379,14 @@ CURLcode Curl_hsts_save(struct Curl_easy *data, struct hsts *h,
       if(result)
         break;
     }
-    curlx_fclose(out);
-    if(!result && tempstore && curlx_rename(tempstore, file))
+    fclose(out);
+    if(!result && tempstore && Curl_rename(tempstore, file))
       result = CURLE_WRITE_ERROR;
 
     if(result && tempstore)
       unlink(tempstore);
   }
-  curlx_free(tempstore);
+  free(tempstore);
 skipsave:
   if(data->set.hsts_write) {
     /* if there is a write callback */
@@ -418,61 +401,6 @@ skipsave:
       if(result || stop)
         break;
       i.index++;
-    }
-  }
-  return result;
-}
-
-/* only returns SERIOUS errors */
-static CURLcode hsts_add_host_expire(struct hsts *h,
-                                     const char *host, size_t hostlen,
-                                     const char *expire, size_t explen,
-                                     bool subdomain) /* default */
-{
-  CURLcode result = CURLE_OK;
-  struct stsentry *e;
-  char dbuf[MAX_HSTS_DATELEN + 1];
-  time_t expires = 0;
-  time_t now = time(NULL);
-
-  /* The date parser works on a null-terminated string. */
-  if(explen > MAX_HSTS_DATELEN)
-    return CURLE_BAD_FUNCTION_ARGUMENT;
-  memcpy(dbuf, expire, explen);
-  dbuf[explen] = 0;
-
-  if(!strcmp(dbuf, UNLIMITED))
-    expires = TIME_T_MAX;
-  else
-    Curl_getdate_capped(dbuf, &expires);
-
-  if(expires <= now)
-    /* this entry already expired */
-    return CURLE_OK;
-
-  if(host[0] == '.') {
-    host++;
-    hostlen--;
-    subdomain = TRUE;
-  }
-  if(hostlen && (host[hostlen - 1] == '.'))
-    /* strip off any trailing dot */
-    hostlen--;
-
-  if(hostlen) {
-    /* only add it if not already present */
-    e = hsts_check(h, host, hostlen, subdomain);
-    if(!e)
-      result = hsts_create(h, host, hostlen, subdomain, expires);
-    /* 'host' is not necessarily null-terminated */
-    else if((hostlen == strlen(e->host) &&
-             curl_strnequal(host, e->host, hostlen))) {
-      /* the same hostname, use the largest expire time and keep the strictest
-         subdomain policy */
-      if(expires > e->expires)
-        e->expires = expires;
-      if(subdomain)
-        e->includeSubDomains = TRUE;
     }
   }
   return result;
@@ -494,9 +422,39 @@ static CURLcode hsts_add(struct hsts *h, const char *line)
      curlx_str_newline(&line))
     ;
   else {
-    return hsts_add_host_expire(h, curlx_str(&host), curlx_strlen(&host),
-                                curlx_str(&date), curlx_strlen(&date),
-                                FALSE);
+    CURLcode result = CURLE_OK;
+    bool subdomain = FALSE;
+    struct stsentry *e;
+    char dbuf[MAX_HSTS_DATELEN + 1];
+    time_t expires = 0;
+    const char *hp = curlx_str(&host);
+
+    /* The date parser works on a null-terminated string. The maximum length
+       is upheld by curlx_str_quotedword(). */
+    memcpy(dbuf, curlx_str(&date), curlx_strlen(&date));
+    dbuf[curlx_strlen(&date)] = 0;
+
+    if(!strcmp(dbuf, UNLIMITED))
+      expires = TIME_T_MAX;
+    else
+      Curl_getdate_capped(dbuf, &expires);
+
+    if(hp[0] == '.') {
+      curlx_str_nudge(&host, 1);
+      subdomain = TRUE;
+    }
+    /* only add it if not already present */
+    e = Curl_hsts(h, curlx_str(&host), curlx_strlen(&host), subdomain);
+    if(!e)
+      result = hsts_create(h, curlx_str(&host), curlx_strlen(&host),
+                           subdomain, expires);
+    else if(curlx_str_casecompare(&host, e->host)) {
+      /* the same hostname, use the largest expire time */
+      if(expires > e->expires)
+        e->expires = expires;
+    }
+    if(result)
+      return result;
   }
 
   return CURLE_OK;
@@ -516,26 +474,26 @@ static CURLcode hsts_pull(struct Curl_easy *data, struct hsts *h)
       char buffer[MAX_HSTS_HOSTLEN + 1];
       struct curl_hstsentry e;
       e.name = buffer;
-      e.namelen = sizeof(buffer) - 1;
+      e.namelen = sizeof(buffer)-1;
       e.includeSubDomains = FALSE; /* default */
       e.expire[0] = 0;
-      e.expire[MAX_HSTS_DATELEN] = 0;
-      e.name[0] = 0; /* to make it clean */
-      e.name[MAX_HSTS_HOSTLEN] = 0;
+      e.name[0] = 0; /* just to make it clean */
       sc = data->set.hsts_read(data, &e, data->set.hsts_read_userp);
       if(sc == CURLSTS_OK) {
+        time_t expires = 0;
         CURLcode result;
-        const char *date = e.expire;
-        if(!e.name[0] || e.expire[MAX_HSTS_DATELEN] ||
-           e.name[MAX_HSTS_HOSTLEN])
-          /* bail out if no name was stored or if a null-terminator is gone */
+        DEBUGASSERT(e.name[0]);
+        if(!e.name[0])
+          /* bail out if no name was stored */
           return CURLE_BAD_FUNCTION_ARGUMENT;
-        if(!date[0])
-          date = UNLIMITED;
-        result = hsts_add_host_expire(h, e.name, strlen(e.name),
-                                      date, strlen(date),
-                                      /* bitfield to bool conversion: */
-                                      e.includeSubDomains ? TRUE : FALSE);
+        if(e.expire[0])
+          Curl_getdate_capped(e.expire, &expires);
+        else
+          expires = TIME_T_MAX; /* the end of time */
+        result = hsts_create(h, e.name, strlen(e.name),
+                             /* bitfield to bool conversion: */
+                             e.includeSubDomains ? TRUE : FALSE,
+                             expires);
         if(result)
           return result;
       }
@@ -561,36 +519,30 @@ static CURLcode hsts_load(struct hsts *h, const char *file)
 
   /* we need a private copy of the filename so that the hsts cache file
      name survives an easy handle reset */
-  curlx_free(h->filename);
-  h->filename = curlx_strdup(file);
+  free(h->filename);
+  h->filename = strdup(file);
   if(!h->filename)
     return CURLE_OUT_OF_MEMORY;
 
-  fp = curlx_fopen(file, FOPEN_READTEXT);
+  fp = fopen(file, FOPEN_READTEXT);
   if(fp) {
-    curlx_struct_stat stat;
-    if((curlx_fstat(fileno(fp), &stat) == -1) || !S_ISDIR(stat.st_mode)) {
-      struct dynbuf buf;
-      bool eof = FALSE;
-      curlx_dyn_init(&buf, MAX_HSTS_LINE);
-      do {
-        result = Curl_get_line(&buf, fp, &eof);
-        if(!result) {
-          const char *lineptr = curlx_dyn_ptr(&buf);
-          curlx_str_passblanks(&lineptr);
+    struct dynbuf buf;
+    curlx_dyn_init(&buf, MAX_HSTS_LINE);
+    while(Curl_get_line(&buf, fp)) {
+      const char *lineptr = curlx_dyn_ptr(&buf);
+      curlx_str_passblanks(&lineptr);
 
-          /* Skip empty or commented lines, since we know the line will have
-             a trailing newline from Curl_get_line we can treat length 1 as
-             empty. */
-          if((*lineptr == '#') || strlen(lineptr) <= 1)
-            continue;
+      /*
+       * Skip empty or commented lines, since we know the line will have a
+       * trailing newline from Curl_get_line we can treat length 1 as empty.
+       */
+      if((*lineptr == '#') || strlen(lineptr) <= 1)
+        continue;
 
-          hsts_add(h, lineptr);
-        }
-      } while(!result && !eof);
-      curlx_dyn_free(&buf); /* free the line buffer */
+      hsts_add(h, lineptr);
     }
-    curlx_fclose(fp);
+    curlx_dyn_free(&buf); /* free the line buffer */
+    fclose(fp);
   }
   return result;
 }
@@ -616,27 +568,18 @@ CURLcode Curl_hsts_loadcb(struct Curl_easy *data, struct hsts *h)
   return CURLE_OK;
 }
 
-CURLcode Curl_hsts_loadfiles(struct Curl_easy *data)
+void Curl_hsts_loadfiles(struct Curl_easy *data)
 {
-  CURLcode result = CURLE_OK;
   struct curl_slist *l = data->state.hstslist;
   if(l) {
     Curl_share_lock(data, CURL_LOCK_DATA_HSTS, CURL_LOCK_ACCESS_SINGLE);
 
     while(l) {
-      result = Curl_hsts_loadfile(data, data->hsts, l->data);
-      if(result)
-        break;
+      (void)Curl_hsts_loadfile(data, data->hsts, l->data);
       l = l->next;
     }
     Curl_share_unlock(data, CURL_LOCK_DATA_HSTS);
   }
-  return result;
-}
-
-bool Curl_hsts_applies(struct hsts *h, const struct Curl_peer *dest)
-{
-  return !!hsts_check(h, dest->hostname, strlen(dest->hostname), TRUE);
 }
 
 #if defined(DEBUGBUILD) || defined(UNITTESTS)

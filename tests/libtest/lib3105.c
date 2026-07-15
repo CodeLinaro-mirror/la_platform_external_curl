@@ -23,40 +23,41 @@
  ***************************************************************************/
 #include "first.h"
 
+#include "memdebug.h"
+
 static CURLcode test_lib3105(const char *URL)
 {
-  CURL *curl = NULL;
+  CURL *curls = NULL;
   CURLM *multi = NULL;
   CURLcode i = CURLE_OK;
-  CURLcode result = CURLE_OK;
-  CURLMcode mresult;
+  CURLcode res = CURLE_OK;
+  CURLMcode mc;
 
   global_init(CURL_GLOBAL_ALL);
 
   multi_init(multi);
 
-  easy_init(curl);
+  easy_init(curls);
 
-  easy_setopt(curl, CURLOPT_URL, URL);
+  easy_setopt(curls, CURLOPT_URL, URL);
 
-  multi_add_handle(multi, curl);
+  multi_add_handle(multi, curls);
 
-  mresult = curl_multi_remove_handle(multi, curl);
-  if(!mresult)
-    mresult = curl_multi_remove_handle(multi, curl);
+  mc = curl_multi_remove_handle(multi, curls);
+  mc += curl_multi_remove_handle(multi, curls);
 
-  if(mresult) {
-    curl_mfprintf(stderr, "%d was unexpected\n", mresult);
+  if(mc) {
+    curl_mfprintf(stderr, "%d was unexpected\n", mc);
     i = CURLE_FAILED_INIT;
   }
 
 test_cleanup:
   curl_multi_cleanup(multi);
-  curl_easy_cleanup(curl);
+  curl_easy_cleanup(curls);
   curl_global_cleanup();
 
-  if(result)
-    i = result;
+  if(res)
+    i = res;
 
   return i; /* return the final return code */
 }

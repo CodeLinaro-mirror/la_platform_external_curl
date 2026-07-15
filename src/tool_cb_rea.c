@@ -26,46 +26,14 @@
 #ifdef HAVE_SYS_SELECT_H
 #include <sys/select.h>
 #endif
-#ifdef HAVE_POLL_H
-#include <poll.h>
-#elif defined(HAVE_SYS_POLL_H)
-#include <sys/poll.h>
-#endif
 
 #include "tool_cfgable.h"
 #include "tool_cb_rea.h"
 #include "tool_operate.h"
+#include "tool_util.h"
 #include "tool_msgs.h"
 
-#ifndef _WIN32
-/* Wait up to a number of milliseconds for socket activity. This function
-   waits on read activity on a file descriptor that is not a socket which
-   makes it not work with select() or poll() on Windows. */
-static void waitfd(int waitms, int fd)
-{
-#ifdef HAVE_POLL
-  struct pollfd set;
-
-  set.fd = fd;
-  set.events = POLLIN;
-  set.revents = 0;
-  poll(&set, 1, waitms);
-#else
-  fd_set bits;
-  struct timeval timeout;
-
-  if(fd < FD_SETSIZE) {
-    /* wait this long at the most */
-    timeout.tv_sec = waitms / 1000;
-    timeout.tv_usec = (int)((waitms % 1000) * 1000);
-
-    FD_ZERO(&bits);
-    FD_SET(fd, &bits);
-    select(fd + 1, &bits, NULL, NULL, &timeout);
-  }
-#endif
-}
-#endif
+#include "memdebug.h" /* keep this as LAST include */
 
 /*
 ** callback for CURLOPT_READFUNCTION
@@ -85,32 +53,49 @@ size_t tool_read_cb(char *buffer, size_t sz, size_t nmemb, void *userdata)
 
   if(config->timeout_ms) {
     struct curltime now = curlx_now();
-    long msdelta = (long)curlx_timediff_ms(now, per->start);
+    long msdelta = (long)curlx_timediff(now, per->start);
 
     if(msdelta > config->timeout_ms)
-      return 0; /* timeout */
+      /* timeout */
+      return 0;
 #ifndef _WIN32
+    /* this logic waits on read activity on a file descriptor that is not a
+       socket which makes it not work with select() on Windows */
     else {
-      long w = config->timeout_ms - msdelta;
-      if(w > INT_MAX)
-        w = INT_MAX;
-      waitfd((int)w, per->infd);
+      fd_set bits;
+      struct timeval timeout;
+      long wait = config->timeout_ms - msdelta;
+
+      /* wait this long at the most */
+      timeout.tv_sec = wait/1000;
+      timeout.tv_usec = (int)((wait%1000)*1000);
+
+      FD_ZERO(&bits);
+#ifdef __DJGPP__
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Warith-conversion"
+#endif
+      FD_SET(per->infd, &bits);
+#ifdef __DJGPP__
+#pragma GCC diagnostic pop
+#endif
+      if(!select(per->infd + 1, &bits, NULL, NULL, &timeout))
+        return 0; /* timeout */
     }
 #endif
   }
 
-#ifdef _WIN32
   /* If we are on Windows, and using `-T .`, then per->infd points to a socket
    connected to stdin via a reader thread, and needs to be read with recv()
    Make sure we are in non-blocking mode and infd is not regular stdin
    On Linux per->infd should be stdin (0) and the block below should not
    execute */
   if(per->uploadfile && !strcmp(per->uploadfile, ".") && per->infd > 0) {
-#ifndef CURL_WINDOWS_UWP
-    rc = sread(per->infd, buffer, curlx_uztosi(sz * nmemb));
+#if defined(_WIN32) && !defined(CURL_WINDOWS_UWP) && !defined(UNDER_CE)
+    rc = recv(per->infd, buffer, curlx_uztosi(sz * nmemb), 0);
     if(rc < 0) {
-      if(SOCK_EAGAIN(SOCKERRNO)) {
-        errno = 0;
+      if(SOCKERRNO == SOCKEWOULDBLOCK) {
+        CURL_SETERRNO(0);
         config->readbusy = TRUE;
         return CURL_READFUNC_PAUSE;
       }
@@ -118,17 +103,15 @@ size_t tool_read_cb(char *buffer, size_t sz, size_t nmemb, void *userdata)
       rc = 0;
     }
 #else
-    warnf("per->infd != 0: FD == %d. "
-          "This behavior is only supported on desktop Windows", per->infd);
+    warnf("per->infd != 0: FD == %d. This behavior"
+          " is only supported on desktop Windows", per->infd);
 #endif
   }
-  else
-#endif /* _WIN32 */
-  {
-    rc = read(per->infd, buffer, sz * nmemb);
+  else {
+    rc = read(per->infd, buffer, sz*nmemb);
     if(rc < 0) {
       if(errno == EAGAIN) {
-        errno = 0;
+        CURL_SETERRNO(0);
         config->readbusy = TRUE;
         return CURL_READFUNC_PAUSE;
       }
@@ -136,7 +119,6 @@ size_t tool_read_cb(char *buffer, size_t sz, size_t nmemb, void *userdata)
       rc = 0;
     }
   }
-
   if((per->uploadfilesize != -1) &&
      (per->uploadedsofar + rc > per->uploadfilesize)) {
     /* do not allow uploading more than originally set out to do */
@@ -172,9 +154,25 @@ int tool_readbusy_cb(void *clientp,
   if(config->readbusy) {
     if(ulprev == ulnow) {
 #ifndef _WIN32
-      waitfd(1, per->infd);
+      fd_set bits;
+      struct timeval timeout;
+      /* wait this long at the most */
+      timeout.tv_sec = 0;
+      timeout.tv_usec = 1000;
+
+      FD_ZERO(&bits);
+#ifdef __DJGPP__
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Warith-conversion"
+#endif
+      FD_SET(per->infd, &bits);
+#ifdef __DJGPP__
+#pragma GCC diagnostic pop
+#endif
+      select(per->infd + 1, &bits, NULL, NULL, &timeout);
 #else
-      curlx_wait_ms(1); /* sleep */
+      /* sleep */
+      curlx_wait_ms(1);
 #endif
     }
 

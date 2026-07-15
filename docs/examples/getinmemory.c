@@ -26,6 +26,7 @@
  * chunk of memory instead of storing it in a file.
  * </DESC>
  */
+
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -37,7 +38,8 @@ struct MemoryStruct {
   size_t size;
 };
 
-static size_t write_cb(char *contents, size_t size, size_t nmemb, void *userp)
+static size_t
+WriteMemoryCallback(void *contents, size_t size, size_t nmemb, void *userp)
 {
   size_t realsize = size * nmemb;
   struct MemoryStruct *mem = (struct MemoryStruct *)userp;
@@ -59,62 +61,58 @@ static size_t write_cb(char *contents, size_t size, size_t nmemb, void *userp)
 
 int main(void)
 {
-  CURL *curl;
-  CURLcode result;
+  CURL *curl_handle;
+  CURLcode res;
 
   struct MemoryStruct chunk;
 
-  result = curl_global_init(CURL_GLOBAL_ALL);
-  if(result != CURLE_OK)
-    return (int)result;
+  chunk.memory = malloc(1);  /* grown as needed by the realloc above */
+  chunk.size = 0;    /* no data at this point */
 
-  chunk.memory = malloc(1); /* grown as needed by the realloc above */
-  chunk.size = 0;           /* no data at this point */
+  curl_global_init(CURL_GLOBAL_ALL);
 
   /* init the curl session */
-  curl = curl_easy_init();
-  if(curl) {
+  curl_handle = curl_easy_init();
 
-    /* specify URL to get */
-    curl_easy_setopt(curl, CURLOPT_URL, "https://www.example.com/");
+  /* specify URL to get */
+  curl_easy_setopt(curl_handle, CURLOPT_URL, "https://www.example.com/");
 
-    /* send all data to this function */
-    curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, write_cb);
+  /* send all data to this function  */
+  curl_easy_setopt(curl_handle, CURLOPT_WRITEFUNCTION, WriteMemoryCallback);
 
-    /* we pass our 'chunk' struct to the callback function */
-    curl_easy_setopt(curl, CURLOPT_WRITEDATA, (void *)&chunk);
+  /* we pass our 'chunk' struct to the callback function */
+  curl_easy_setopt(curl_handle, CURLOPT_WRITEDATA, (void *)&chunk);
 
-    /* some servers do not like requests that are made without a user-agent
-       field, so we provide one */
-    curl_easy_setopt(curl, CURLOPT_USERAGENT, "libcurl-agent/1.0");
+  /* some servers do not like requests that are made without a user-agent
+     field, so we provide one */
+  curl_easy_setopt(curl_handle, CURLOPT_USERAGENT, "libcurl-agent/1.0");
 
-    /* get it! */
-    result = curl_easy_perform(curl);
+  /* get it! */
+  res = curl_easy_perform(curl_handle);
 
-    /* check for errors */
-    if(result != CURLE_OK) {
-      fprintf(stderr, "curl_easy_perform() failed: %s\n",
-              curl_easy_strerror(result));
-    }
-    else {
-      /*
-       * Now, our chunk.memory points to a memory block that is chunk.size
-       * bytes big and contains the remote file.
-       *
-       * Do something nice with it!
-       */
-
-      printf("%lu bytes retrieved\n", (unsigned long)chunk.size);
-    }
-
-    /* cleanup curl stuff */
-    curl_easy_cleanup(curl);
+  /* check for errors */
+  if(res != CURLE_OK) {
+    fprintf(stderr, "curl_easy_perform() failed: %s\n",
+            curl_easy_strerror(res));
   }
+  else {
+    /*
+     * Now, our chunk.memory points to a memory block that is chunk.size
+     * bytes big and contains the remote file.
+     *
+     * Do something nice with it!
+     */
+
+    printf("%lu bytes retrieved\n", (unsigned long)chunk.size);
+  }
+
+  /* cleanup curl stuff */
+  curl_easy_cleanup(curl_handle);
 
   free(chunk.memory);
 
   /* we are done with libcurl, so clean it up */
   curl_global_cleanup();
 
-  return (int)result;
+  return 0;
 }

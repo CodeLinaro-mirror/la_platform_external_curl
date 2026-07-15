@@ -59,7 +59,6 @@ int main(void)
 {
   CURL *curl = curl_easy_init();
   if(curl) {
-    CURLcode result;
     curl_off_t uploadsize = FILE_SIZE;
 
     curl_easy_setopt(curl, CURLOPT_URL,
@@ -69,8 +68,7 @@ int main(void)
 
     curl_easy_setopt(curl, CURLOPT_INFILESIZE_LARGE, uploadsize);
 
-    result = curl_easy_perform(curl);
-    curl_easy_cleanup(curl);
+    curl_easy_perform(curl);
   }
 }
 ~~~

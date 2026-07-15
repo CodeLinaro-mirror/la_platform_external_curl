@@ -23,11 +23,13 @@
  ***************************************************************************/
 
 /*
- * This unit test PUT http data over proxy. Proxy header is different
+ * This unit test PUT http data over proxy. Proxy header will be different
  * from server http header
  */
 
 #include "first.h"
+
+#include "memdebug.h"
 
 /*
  * carefully not leak memory on OOM
@@ -55,7 +57,7 @@ static CURLcode test_lib1598(const char *URL)
   static const char *post_data = "xxx=yyy&aaa=bbbbb";
 
   CURL *curl = NULL;
-  CURLcode result = CURLE_FAILED_INIT;
+  CURLcode res = CURLE_FAILED_INIT;
   /* http and proxy header list */
   struct curl_slist *hhl = NULL, *list;
 
@@ -82,15 +84,15 @@ static CURLcode test_lib1598(const char *URL)
     hhl = list;
   }
 
-  easy_setopt(curl, CURLOPT_URL, URL);
-  easy_setopt(curl, CURLOPT_HTTPHEADER, hhl);
-  easy_setopt(curl, CURLOPT_POSTFIELDSIZE, (long)strlen(post_data));
-  easy_setopt(curl, CURLOPT_POSTFIELDS, post_data);
-  easy_setopt(curl, CURLOPT_TRAILERFUNCTION, t1598_trailers_callback);
-  easy_setopt(curl, CURLOPT_TRAILERDATA, NULL);
-  easy_setopt(curl, CURLOPT_VERBOSE, 1L);
+  test_setopt(curl, CURLOPT_URL, URL);
+  test_setopt(curl, CURLOPT_HTTPHEADER, hhl);
+  test_setopt(curl, CURLOPT_POSTFIELDSIZE, (long)strlen(post_data));
+  test_setopt(curl, CURLOPT_POSTFIELDS, post_data);
+  test_setopt(curl, CURLOPT_TRAILERFUNCTION, t1598_trailers_callback);
+  test_setopt(curl, CURLOPT_TRAILERDATA, NULL);
+  test_setopt(curl, CURLOPT_VERBOSE, 1L);
 
-  result = curl_easy_perform(curl);
+  res = curl_easy_perform(curl);
 
 test_cleanup:
 
@@ -100,5 +102,5 @@ test_cleanup:
 
   curl_global_cleanup();
 
-  return result;
+  return res;
 }

@@ -5,11 +5,9 @@
 
 set -eu
 
-cd "$(dirname "${0}")"/../..
-
-git ls-files '*.yaml' '*.yml' -z | xargs -0 -r \
+# shellcheck disable=SC2046
 yamllint \
   --format standard \
   --strict \
-  --config-data .github/scripts/yamlcheck.yaml \
-  --
+  --config-data "$(dirname "$0")/yamlcheck.yaml" \
+  $(git ls-files '*.yaml' '*.yml')

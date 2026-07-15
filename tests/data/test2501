@@ -1,4 +1,3 @@
-<?xml version="1.0" encoding="US-ASCII"?>
 <testcase>
 <info>
 <keywords>
@@ -9,9 +8,10 @@ HTTPS
 </keywords>
 </info>
 
+#
 # Server-side
 <reply>
-<data crlf="headers" nocheck="yes">
+<data nocheck="yes">
 HTTP/1.1 201 OK
 Date: Tue, 09 Nov 2010 14:49:00 GMT
 Connection: close
@@ -21,6 +21,7 @@ Funny-head: yesyes
 </data>
 </reply>
 
+#
 # Client-side
 <client>
 <features>
@@ -42,17 +43,18 @@ HTTP/3 POST
 
 </client>
 
+#
 # Verify data after the test has been "shot"
 <verify>
-<stdout crlf="headers">
-HTTP/3 201%SP
+<stdout>
+HTTP/3 201 
 date: Tue, 09 Nov 2010 14:49:00 GMT
 content-length: 0
 funny-head: yesyes
 via: 1.1 nghttpx
 
 </stdout>
-<protocol crlf="yes" nonewline="yes">
+<protocol nonewline="yes">
 POST https://%HOSTIP:%HTTP3PORT/2501 HTTP/1.1
 Host: %HOSTIP:%HTTP3PORT
 User-Agent: curl/%VERSION
@@ -63,8 +65,5 @@ Via: 3 nghttpx
 
 moo
 </protocol>
-<limits>
-Maximum allocated: 1900000
-</limits>
 </verify>
 </testcase>

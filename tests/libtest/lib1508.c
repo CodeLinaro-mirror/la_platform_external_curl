@@ -23,25 +23,27 @@
  ***************************************************************************/
 #include "first.h"
 
+#include "memdebug.h"
+
 static CURLcode test_lib1508(const char *URL)
 {
-  CURLcode result = CURLE_OK;
-  CURLM *multi = NULL;
+  CURLcode res = CURLE_OK;
+  CURLM *m = NULL;
 
   (void)URL;
 
   global_init(CURL_GLOBAL_ALL);
 
-  multi_init(multi);
+  multi_init(m);
 
 test_cleanup:
 
   /* proper cleanup sequence - type PB */
 
-  curl_multi_cleanup(multi);
+  curl_multi_cleanup(m);
   curl_global_cleanup();
 
   curl_mprintf("We are done\n");
 
-  return result;
+  return res;
 }

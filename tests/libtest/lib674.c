@@ -23,20 +23,22 @@
  ***************************************************************************/
 #include "first.h"
 
+#include "memdebug.h"
+
 /*
  * Get a single URL without select().
  */
 
 static CURLcode test_lib674(const char *URL)
 {
-  CURL *curl = NULL;
-  CURL *curl2;
-  CURLcode result = CURLE_OK;
+  CURL *handle = NULL;
+  CURL *handle2;
+  CURLcode res = CURLE_OK;
   CURLU *urlp = NULL;
   CURLUcode uc = CURLUE_OK;
 
   global_init(CURL_GLOBAL_ALL);
-  easy_init(curl);
+  easy_init(handle);
 
   urlp = curl_url();
 
@@ -54,27 +56,27 @@ static CURLcode test_lib674(const char *URL)
 
   /* demonstrate override behavior */
 
-  easy_setopt(curl, CURLOPT_CURLU, urlp);
-  easy_setopt(curl, CURLOPT_VERBOSE, 1L);
+  easy_setopt(handle, CURLOPT_CURLU, urlp);
+  easy_setopt(handle, CURLOPT_VERBOSE, 1L);
 
-  result = curl_easy_perform(curl);
+  res = curl_easy_perform(handle);
 
-  if(result) {
+  if(res) {
     curl_mfprintf(stderr, "%s:%d curl_easy_perform() failed "
                   "with code %d (%s)\n",
-                  __FILE__, __LINE__, (int)result, curl_easy_strerror(result));
+                  __FILE__, __LINE__, res, curl_easy_strerror(res));
     goto test_cleanup;
   }
 
-  curl2 = curl_easy_duphandle(curl);
-  result = curl_easy_perform(curl2);
-  curl_easy_cleanup(curl2);
+  handle2 = curl_easy_duphandle(handle);
+  res = curl_easy_perform(handle2);
+  curl_easy_cleanup(handle2);
 
 test_cleanup:
 
   curl_url_cleanup(urlp);
-  curl_easy_cleanup(curl);
+  curl_easy_cleanup(handle);
   curl_global_cleanup();
 
-  return result;
+  return res;
 }

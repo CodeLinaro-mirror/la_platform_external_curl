@@ -27,107 +27,108 @@
  * argv1 = URL
  * argv2 = proxy
  * argv3 = proxyuser:password
- * argv4 = hostname to use for the custom Host: header
+ * argv4 = host name to use for the custom Host: header
  */
 
 #include "first.h"
 
-static CURL *t540_curl[2];
+#include "memdebug.h"
 
-static CURLcode init(int num, CURLM *multi, const char *url,
-                     const char *userpwd, struct curl_slist *headers)
+static CURL *testeh[2];
+
+static CURLcode init(int num, CURLM *cm, const char *url, const char *userpwd,
+                     struct curl_slist *headers)
 {
-  CURLcode result = CURLE_OK;
+  CURLcode res = CURLE_OK;
 
   const char *proxy = libtest_arg2;
 
-  res_easy_init(t540_curl[num]);
-  if(result)
+  res_easy_init(testeh[num]);
+  if(res)
     goto init_failed;
 
-  res_easy_setopt(t540_curl[num], CURLOPT_URL, url);
-  if(result)
+  res_easy_setopt(testeh[num], CURLOPT_URL, url);
+  if(res)
     goto init_failed;
 
-  res_easy_setopt(t540_curl[num], CURLOPT_PROXY, proxy);
-  if(result)
+  res_easy_setopt(testeh[num], CURLOPT_PROXY, proxy);
+  if(res)
     goto init_failed;
 
-  res_easy_setopt(t540_curl[num], CURLOPT_PROXYUSERPWD, userpwd);
-  if(result)
+  res_easy_setopt(testeh[num], CURLOPT_PROXYUSERPWD, userpwd);
+  if(res)
     goto init_failed;
 
-  res_easy_setopt(t540_curl[num], CURLOPT_PROXYAUTH, CURLAUTH_ANY);
-  if(result)
+  res_easy_setopt(testeh[num], CURLOPT_PROXYAUTH, CURLAUTH_ANY);
+  if(res)
     goto init_failed;
 
-  res_easy_setopt(t540_curl[num], CURLOPT_VERBOSE, 1L);
-  if(result)
+  res_easy_setopt(testeh[num], CURLOPT_VERBOSE, 1L);
+  if(res)
     goto init_failed;
 
-  res_easy_setopt(t540_curl[num], CURLOPT_HEADER, 1L);
-  if(result)
+  res_easy_setopt(testeh[num], CURLOPT_HEADER, 1L);
+  if(res)
     goto init_failed;
 
-  /* custom Host: */
-  res_easy_setopt(t540_curl[num], CURLOPT_HTTPHEADER, headers);
-  if(result)
+  res_easy_setopt(testeh[num], CURLOPT_HTTPHEADER, headers); /* custom Host: */
+  if(res)
     goto init_failed;
 
-  res_multi_add_handle(multi, t540_curl[num]);
-  if(result)
+  res_multi_add_handle(cm, testeh[num]);
+  if(res)
     goto init_failed;
 
   return CURLE_OK; /* success */
 
 init_failed:
 
-  curl_easy_cleanup(t540_curl[num]);
-  t540_curl[num] = NULL;
+  curl_easy_cleanup(testeh[num]);
+  testeh[num] = NULL;
 
-  return result; /* failure */
+  return res; /* failure */
 }
 
-static CURLcode loop(int num, CURLM *multi, const char *url,
-                     const char *userpwd, struct curl_slist *headers)
+static CURLcode loop(int num, CURLM *cm, const char *url, const char *userpwd,
+                     struct curl_slist *headers)
 {
   CURLMsg *msg;
   long L;
   int Q, U = -1;
   fd_set R, W, E;
   struct timeval T;
-  CURLcode result = CURLE_OK;
+  CURLcode res = CURLE_OK;
 
-  result = init(num, multi, url, userpwd, headers);
-  if(result)
-    return result;
+  res = init(num, cm, url, userpwd, headers);
+  if(res)
+    return res;
 
   while(U) {
 
     int M = -99;
 
-    res_multi_perform(multi, &U);
-    if(result)
-      return result;
+    res_multi_perform(cm, &U);
+    if(res)
+      return res;
 
     res_test_timedout();
-    if(result)
-      return result;
+    if(res)
+      return res;
 
     if(U) {
       FD_ZERO(&R);
       FD_ZERO(&W);
       FD_ZERO(&E);
 
-      res_multi_fdset(multi, &R, &W, &E, &M);
-      if(result)
-        return result;
+      res_multi_fdset(cm, &R, &W, &E, &M);
+      if(res)
+        return res;
 
       /* At this point, M is guaranteed to be greater or equal than -1. */
 
-      res_multi_timeout(multi, &L);
-      if(result)
-        return result;
+      res_multi_timeout(cm, &L);
+      if(res)
+        return res;
 
       /* At this point, L is guaranteed to be greater or equal than -1. */
 
@@ -138,8 +139,8 @@ static CURLcode loop(int num, CURLM *multi, const char *url,
 #else
         itimeout = (int)L;
 #endif
-        T.tv_sec = itimeout / 1000;
-        T.tv_usec = (itimeout % 1000) * 1000;
+        T.tv_sec = itimeout/1000;
+        T.tv_usec = (itimeout%1000)*1000;
       }
       else {
         T.tv_sec = 5;
@@ -147,35 +148,35 @@ static CURLcode loop(int num, CURLM *multi, const char *url,
       }
 
       res_select_test(M + 1, &R, &W, &E, &T);
-      if(result)
-        return result;
+      if(res)
+        return res;
     }
 
     while(1) {
-      msg = curl_multi_info_read(multi, &Q);
+      msg = curl_multi_info_read(cm, &Q);
       if(!msg)
         break;
       if(msg->msg == CURLMSG_DONE) {
         size_t i;
-        CURL *curl = msg->easy_handle;
-        curl_mfprintf(stderr, "R: %d - %s\n", (int)msg->data.result,
+        CURL *e = msg->easy_handle;
+        curl_mfprintf(stderr, "R: %d - %s\n", msg->data.result,
                       curl_easy_strerror(msg->data.result));
-        curl_multi_remove_handle(multi, curl);
-        curl_easy_cleanup(curl);
-        for(i = 0; i < CURL_ARRAYSIZE(t540_curl); i++) {
-          if(t540_curl[i] == curl) {
-            t540_curl[i] = NULL;
+        curl_multi_remove_handle(cm, e);
+        curl_easy_cleanup(e);
+        for(i = 0; i < CURL_ARRAYSIZE(testeh); i++) {
+          if(testeh[i] == e) {
+            testeh[i] = NULL;
             break;
           }
         }
       }
       else
-        curl_mfprintf(stderr, "E: CURLMsg (%d)\n", (int)msg->msg);
+        curl_mfprintf(stderr, "E: CURLMsg (%d)\n", msg->msg);
     }
 
     res_test_timedout();
-    if(result)
-      return result;
+    if(res)
+      return res;
   }
 
   return CURLE_OK;
@@ -183,17 +184,17 @@ static CURLcode loop(int num, CURLM *multi, const char *url,
 
 static CURLcode test_lib540(const char *URL)
 {
-  CURLM *multi = NULL;
+  CURLM *cm = NULL;
   struct curl_slist *headers = NULL;
   char buffer[246]; /* naively fixed-size */
-  CURLcode result = CURLE_OK;
+  CURLcode res = CURLE_OK;
   size_t i;
 
   const char *proxyuserpws = libtest_arg3;
   const char *host;
 
-  for(i = 0; i < CURL_ARRAYSIZE(t540_curl); i++)
-    t540_curl[i] = NULL;
+  for(i = 0; i < CURL_ARRAYSIZE(testeh); i++)
+    testeh[i] = NULL;
 
   start_test_timing();
 
@@ -211,39 +212,39 @@ static CURLcode test_lib540(const char *URL)
   }
 
   res_global_init(CURL_GLOBAL_ALL);
-  if(result) {
+  if(res) {
     curl_slist_free_all(headers);
-    return result;
+    return res;
   }
 
-  res_multi_init(multi);
-  if(result) {
+  res_multi_init(cm);
+  if(res) {
     curl_global_cleanup();
     curl_slist_free_all(headers);
-    return result;
+    return res;
   }
 
-  result = loop(0, multi, URL, proxyuserpws, headers);
-  if(result)
+  res = loop(0, cm, URL, proxyuserpws, headers);
+  if(res)
     goto test_cleanup;
 
   curl_mfprintf(stderr, "lib540: now we do the request again\n");
 
-  result = loop(1, multi, URL, proxyuserpws, headers);
+  res = loop(1, cm, URL, proxyuserpws, headers);
 
 test_cleanup:
 
   /* proper cleanup sequence - type PB */
 
-  for(i = 0; i < CURL_ARRAYSIZE(t540_curl); i++) {
-    curl_multi_remove_handle(multi, t540_curl[i]);
-    curl_easy_cleanup(t540_curl[i]);
+  for(i = 0; i < CURL_ARRAYSIZE(testeh); i++) {
+    curl_multi_remove_handle(cm, testeh[i]);
+    curl_easy_cleanup(testeh[i]);
   }
 
-  curl_multi_cleanup(multi);
+  curl_multi_cleanup(cm);
   curl_global_cleanup();
 
   curl_slist_free_all(headers);
 
-  return result;
+  return res;
 }

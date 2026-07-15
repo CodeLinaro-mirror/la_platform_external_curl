@@ -24,13 +24,14 @@
 #include "first.h"
 
 #include "testtrace.h"
+#include "memdebug.h"
 
 static CURLcode test_lib2502(const char *URL)
 {
-  CURLcode result = CURLE_OK;
-  CURL *curl[NUM_HANDLES] = { 0 };
+  CURLcode res = CURLE_OK;
+  CURL *curl[NUM_HANDLES] = {0};
   int running;
-  CURLM *multi = NULL;
+  CURLM *m = NULL;
   size_t i;
   char target_url[256];
   char dnsentry[256];
@@ -40,7 +41,8 @@ static CURLcode test_lib2502(const char *URL)
 
   (void)URL;
 
-  curl_msnprintf(dnsentry, sizeof(dnsentry), "localhost:%s:%s", port, address);
+  curl_msnprintf(dnsentry, sizeof(dnsentry), "localhost:%s:%s",
+                 port, address);
   curl_mprintf("%s\n", dnsentry);
   slist = curl_slist_append(slist, dnsentry);
   if(!slist) {
@@ -52,9 +54,9 @@ static CURLcode test_lib2502(const char *URL)
 
   global_init(CURL_GLOBAL_ALL);
 
-  multi_init(multi);
+  multi_init(m);
 
-  multi_setopt(multi, CURLMOPT_MAXCONNECTS, 1L);
+  multi_setopt(m, CURLMOPT_MAXCONNECTS, 1L);
 
   /* get each easy handle */
   for(i = 0; i < CURL_ARRAYSIZE(curl); i++) {
@@ -62,7 +64,8 @@ static CURLcode test_lib2502(const char *URL)
     easy_init(curl[i]);
     /* specify target */
     curl_msnprintf(target_url, sizeof(target_url),
-                   "https://localhost:%s/path/2502%04zu", port, i + 1);
+                   "https://localhost:%s/path/2502%04zu",
+                   port, i + 1);
     target_url[sizeof(target_url) - 1] = '\0';
     easy_setopt(curl[i], CURLOPT_URL, target_url);
     /* go http2 */
@@ -74,7 +77,7 @@ static CURLcode test_lib2502(const char *URL)
     /* go verbose */
     debug_config.nohex = TRUE;
     debug_config.tracetime = FALSE;
-    easy_setopt(curl[i], CURLOPT_DEBUGDATA, &debug_config);
+    test_setopt(curl[i], CURLOPT_DEBUGDATA, &debug_config);
     easy_setopt(curl[i], CURLOPT_DEBUGFUNCTION, libtest_debug_cb);
     easy_setopt(curl[i], CURLOPT_VERBOSE, 1L);
     /* include headers */
@@ -87,7 +90,7 @@ static CURLcode test_lib2502(const char *URL)
 
   for(i = 0; i < CURL_ARRAYSIZE(curl); i++) {
     /* add handle to multi */
-    multi_add_handle(multi, curl[i]);
+    multi_add_handle(m, curl[i]);
 
     for(;;) {
       struct timeval interval;
@@ -97,7 +100,7 @@ static CURLcode test_lib2502(const char *URL)
       interval.tv_sec = 1;
       interval.tv_usec = 0;
 
-      multi_perform(multi, &running);
+      multi_perform(m, &running);
 
       abort_on_test_timeout();
 
@@ -108,7 +111,7 @@ static CURLcode test_lib2502(const char *URL)
       FD_ZERO(&wr);
       FD_ZERO(&exc);
 
-      multi_fdset(multi, &rd, &wr, &exc, &maxfd);
+      multi_fdset(m, &rd, &wr, &exc, &maxfd);
 
       /* At this point, maxfd is guaranteed to be greater or equal than -1. */
 
@@ -124,14 +127,14 @@ test_cleanup:
   /* proper cleanup sequence - type PB */
 
   for(i = 0; i < CURL_ARRAYSIZE(curl); i++) {
-    curl_multi_remove_handle(multi, curl[i]);
+    curl_multi_remove_handle(m, curl[i]);
     curl_easy_cleanup(curl[i]);
   }
 
   curl_slist_free_all(slist);
 
-  curl_multi_cleanup(multi);
+  curl_multi_cleanup(m);
   curl_global_cleanup();
 
-  return result;
+  return res;
 }

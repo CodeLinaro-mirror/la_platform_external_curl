@@ -22,8 +22,9 @@
  *
  ***************************************************************************/
 #include "tool_setup.h"
-
 #include "tool_xattr.h"
+
+#include "memdebug.h" /* keep this as LAST include */
 
 #ifdef USE_XATTR
 
@@ -82,7 +83,7 @@ static int xattr(int fd,
   if(value) {
 #ifdef DEBUGBUILD
     if(getenv("CURL_FAKE_XATTR")) {
-      curl_mprintf("%s => %s\n", attr, value);
+      printf("%s => %s\n", attr, value);
       return 0;
     }
 #endif

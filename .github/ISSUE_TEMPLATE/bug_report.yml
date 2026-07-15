@@ -13,18 +13,12 @@ body:
 
         Only file bugs here! Ask questions on the mailing lists https://curl.se/mail/
 
-        **SECURITY RELATED?** Submit here: https://hackerone.com/curl
+        **SECURITY RELATED?** Post it here: https://hackerone.com/curl
 
-  - type: markdown
-    attributes:
-      value: "
-        > [!IMPORTANT]
+        There are collections of known issues to be aware of:
 
-        > If you cannot understand or explain your work without using
-        Artificial Intelligence (AI) then do not file here. Do not paste
-        massive AI generated explanations. We accept the use of AI as long as
-        it is digestible. Please explain your issues or improvements briefly
-        and clearly in your own human voice."
+        - https://curl.se/docs/knownbugs.html
+        - https://curl.se/docs/todo.html
 
   - type: textarea
     id: reproducer
@@ -46,7 +40,7 @@ body:
       label: curl/libcurl version
       description: |
         Please paste the output of `curl -V` here.
-      placeholder: 'curl 8.18.0'
+      placeholder: 'curl 8.2.0'
     validations:
       required: true
 

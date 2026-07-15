@@ -23,30 +23,32 @@
  ***************************************************************************/
 #include "first.h"
 
+#include "memdebug.h"
+
 static CURLcode test_lib3027(const char *URL)
 {
-  CURLcode result = CURLE_OK;
-  CURL *curl;
+  CURLcode ret = CURLE_OK;
+  CURL *hnd;
   start_test_timing();
 
   curl_global_init(CURL_GLOBAL_ALL);
 
-  curl = curl_easy_init();
-  if(curl) {
-    curl_easy_setopt(curl, CURLOPT_URL, URL);
-    curl_easy_setopt(curl, CURLOPT_FILETIME, 1L);
-    result = curl_easy_perform(curl);
-    if(result == CURLE_OK) {
+  hnd = curl_easy_init();
+  if(hnd) {
+    curl_easy_setopt(hnd, CURLOPT_URL, URL);
+    curl_easy_setopt(hnd, CURLOPT_FILETIME, 1L);
+    ret = curl_easy_perform(hnd);
+    if(CURLE_OK == ret) {
       long filetime;
-      result = curl_easy_getinfo(curl, CURLINFO_FILETIME, &filetime);
+      ret = curl_easy_getinfo(hnd, CURLINFO_FILETIME, &filetime);
       /* MTDM fails with 550, so filetime should be -1 */
-      if((result == CURLE_OK) && (filetime != -1)) {
-        /* we need to return something which is not CURLE_OK */
-        result = CURLE_UNSUPPORTED_PROTOCOL;
+      if((CURLE_OK == ret) && (filetime != -1)) {
+        /* we just need to return something which is not CURLE_OK */
+        ret = CURLE_UNSUPPORTED_PROTOCOL;
       }
     }
-    curl_easy_cleanup(curl);
+    curl_easy_cleanup(hnd);
   }
   curl_global_cleanup();
-  return result;
+  return ret;
 }

@@ -23,18 +23,19 @@
  ***************************************************************************/
 #include "first.h"
 
-static char t1576_data[] = "request indicates that the client, which made";
-static size_t const t1576_datalen = sizeof(t1576_data) - 1;
+#include "memdebug.h"
+
+static char t1576_testdata[] = "request indicates that the client, which made";
 
 static size_t t1576_read_cb(char *ptr, size_t size, size_t nmemb, void *stream)
 {
   size_t amount = nmemb * size; /* Total bytes curl wants */
-  if(amount < t1576_datalen) {
-    return t1576_datalen;
+  if(amount < strlen(t1576_testdata)) {
+    return strlen(t1576_testdata);
   }
   (void)stream;
-  memcpy(ptr, t1576_data, t1576_datalen);
-  return t1576_datalen;
+  memcpy(ptr, t1576_testdata, strlen(t1576_testdata));
+  return strlen(t1576_testdata);
 }
 
 static int t1576_seek_callback(void *ptr, curl_off_t offset, int origin)
@@ -48,7 +49,7 @@ static int t1576_seek_callback(void *ptr, curl_off_t offset, int origin)
 
 static CURLcode test_lib1576(const char *URL)
 {
-  CURLcode result;
+  CURLcode res;
   CURL *curl;
   struct curl_slist *pHeaderList = NULL;
 
@@ -64,31 +65,31 @@ static CURLcode test_lib1576(const char *URL)
     return TEST_ERR_MAJOR_BAD;
   }
 
-  easy_setopt(curl, CURLOPT_HEADER, 1L);
-  easy_setopt(curl, CURLOPT_VERBOSE, 1L);
-  easy_setopt(curl, CURLOPT_URL, URL);
-  easy_setopt(curl, CURLOPT_UPLOAD, 1L);
-  easy_setopt(curl, CURLOPT_READFUNCTION, t1576_read_cb);
-  easy_setopt(curl, CURLOPT_SEEKFUNCTION, t1576_seek_callback);
-  easy_setopt(curl, CURLOPT_INFILESIZE, (long)t1576_datalen);
+  test_setopt(curl, CURLOPT_HEADER, 1L);
+  test_setopt(curl, CURLOPT_VERBOSE, 1L);
+  test_setopt(curl, CURLOPT_URL, URL);
+  test_setopt(curl, CURLOPT_UPLOAD, 1L);
+  test_setopt(curl, CURLOPT_READFUNCTION, t1576_read_cb);
+  test_setopt(curl, CURLOPT_SEEKFUNCTION, t1576_seek_callback);
+  test_setopt(curl, CURLOPT_INFILESIZE, (long)strlen(t1576_testdata));
 
-  easy_setopt(curl, CURLOPT_CUSTOMREQUEST, "CURL");
+  test_setopt(curl, CURLOPT_CUSTOMREQUEST, "CURL");
   if(testnum == 1578 || testnum == 1580) {
-    easy_setopt(curl, CURLOPT_FOLLOWLOCATION, CURLFOLLOW_FIRSTONLY);
+    test_setopt(curl, CURLOPT_FOLLOWLOCATION, CURLFOLLOW_FIRSTONLY);
   }
   else {
-    easy_setopt(curl, CURLOPT_FOLLOWLOCATION, CURLFOLLOW_OBEYCODE);
+    test_setopt(curl, CURLOPT_FOLLOWLOCATION, CURLFOLLOW_OBEYCODE);
   }
   /* Remove "Expect: 100-continue" */
   pHeaderList = curl_slist_append(pHeaderList, "Expect:");
 
   curl_easy_setopt(curl, CURLOPT_HTTPHEADER, pHeaderList);
-  result = curl_easy_perform(curl);
+  res = curl_easy_perform(curl);
 
 test_cleanup:
   curl_easy_cleanup(curl);
   curl_global_cleanup();
   curl_slist_free_all(pHeaderList);
 
-  return result;
+  return res;
 }

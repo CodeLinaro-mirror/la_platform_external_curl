@@ -31,21 +31,23 @@
 
 #include "first.h"
 
+#include "memdebug.h"
+
 static CURLcode test_lib1502(const char *URL)
 {
-  CURL *curl = NULL;
-  CURL *curldupe;
+  CURL *easy = NULL;
+  CURL *dup;
   CURLM *multi = NULL;
   int still_running;
-  CURLcode result = CURLE_OK;
+  CURLcode res = CURLE_OK;
   char redirect[160];
 
   /* DNS cache injection */
   struct curl_slist *dns_cache_list;
 
   res_global_init(CURL_GLOBAL_ALL);
-  if(result) {
-    return result;
+  if(res) {
+    return res;
   }
 
   curl_msnprintf(redirect, sizeof(redirect), "google.com:%s:%s", libtest_arg2,
@@ -60,27 +62,27 @@ static CURLcode test_lib1502(const char *URL)
     return TEST_ERR_MAJOR_BAD;
   }
 
-  easy_init(curl);
+  easy_init(easy);
 
-  easy_setopt(curl, CURLOPT_URL, URL);
-  easy_setopt(curl, CURLOPT_HEADER, 1L);
-  easy_setopt(curl, CURLOPT_RESOLVE, dns_cache_list);
+  easy_setopt(easy, CURLOPT_URL, URL);
+  easy_setopt(easy, CURLOPT_HEADER, 1L);
+  easy_setopt(easy, CURLOPT_RESOLVE, dns_cache_list);
 
-  curldupe = curl_easy_duphandle(curl);
-  if(curldupe) {
-    curl_easy_cleanup(curl);
-    curl = curldupe;
+  dup = curl_easy_duphandle(easy);
+  if(dup) {
+    curl_easy_cleanup(easy);
+    easy = dup;
   }
   else {
     curl_slist_free_all(dns_cache_list);
-    curl_easy_cleanup(curl);
+    curl_easy_cleanup(easy);
     curl_global_cleanup();
     return CURLE_OUT_OF_MEMORY;
   }
 
   multi_init(multi);
 
-  multi_add_handle(multi, curl);
+  multi_add_handle(multi, easy);
 
   multi_perform(multi, &still_running);
 
@@ -119,26 +121,26 @@ test_cleanup:
   default:
     /* undocumented cleanup sequence - type UA */
     curl_multi_cleanup(multi);
-    curl_easy_cleanup(curl);
+    curl_easy_cleanup(easy);
     curl_global_cleanup();
     break;
   case 1503:
     /* proper cleanup sequence - type PA */
-    curl_multi_remove_handle(multi, curl);
+    curl_multi_remove_handle(multi, easy);
     curl_multi_cleanup(multi);
-    curl_easy_cleanup(curl);
+    curl_easy_cleanup(easy);
     curl_global_cleanup();
     break;
   case 1504:
     /* undocumented cleanup sequence - type UB */
-    curl_easy_cleanup(curl);
+    curl_easy_cleanup(easy);
     curl_multi_cleanup(multi);
     curl_global_cleanup();
     break;
   case 1505:
     /* proper cleanup sequence - type PB */
-    curl_multi_remove_handle(multi, curl);
-    curl_easy_cleanup(curl);
+    curl_multi_remove_handle(multi, easy);
+    curl_easy_cleanup(easy);
     curl_multi_cleanup(multi);
     curl_global_cleanup();
     break;
@@ -146,5 +148,5 @@ test_cleanup:
 
   curl_slist_free_all(dns_cache_list);
 
-  return result;
+  return res;
 }

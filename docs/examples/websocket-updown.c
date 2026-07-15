@@ -27,17 +27,16 @@
  */
 #include <stdio.h>
 #include <string.h>
-
 #include <curl/curl.h>
 
-static size_t write_cb(char *b, size_t size, size_t nitems, void *p)
+static size_t writecb(char *b, size_t size, size_t nitems, void *p)
 {
-  CURL *curl = p;
+  CURL *easy = p;
   size_t i;
   unsigned int blen = (unsigned int)(nitems * size);
-  const struct curl_ws_frame *frame = curl_ws_meta(curl);
-  fprintf(stderr, "Type: %s\n",
-          frame->flags & CURLWS_BINARY ? "binary" : "text");
+  const struct curl_ws_frame *frame = curl_ws_meta(easy);
+  fprintf(stderr, "Type: %s\n", frame->flags & CURLWS_BINARY ?
+          "binary" : "text");
   if(frame->flags & CURLWS_BINARY) {
     fprintf(stderr, "Bytes: %u", blen);
     for(i = 0; i < nitems; i++)
@@ -50,26 +49,26 @@ static size_t write_cb(char *b, size_t size, size_t nitems, void *p)
 }
 
 struct read_ctx {
-  CURL *curl;
+  CURL *easy;
   char buf[1024];
   size_t blen;
   size_t nsent;
 };
 
-static size_t read_cb(char *buf, size_t nitems, size_t buflen, void *p)
+static size_t readcb(char *buf, size_t nitems, size_t buflen, void *p)
 {
   struct read_ctx *ctx = p;
   size_t len = nitems * buflen;
   size_t left = ctx->blen - ctx->nsent;
+  CURLcode result;
 
   if(!ctx->nsent) {
-    CURLcode result;
-    /* On first call, set the FRAME information to be used (it defaults to
-     * CURLWS_BINARY otherwise). */
-    result = curl_ws_start_frame(ctx->curl, CURLWS_TEXT,
+    /* On first call, set the FRAME information to be used (it defaults
+     * to CURLWS_BINARY otherwise). */
+    result = curl_ws_start_frame(ctx->easy, CURLWS_TEXT,
                                  (curl_off_t)ctx->blen);
-    if(result != CURLE_OK) {
-      fprintf(stderr, "error starting frame: %d\n", (int)result);
+    if(result) {
+      fprintf(stderr, "error starting frame: %d\n", result);
       return CURL_READFUNC_ABORT;
     }
   }
@@ -86,43 +85,41 @@ static size_t read_cb(char *buf, size_t nitems, size_t buflen, void *p)
 
 int main(int argc, const char *argv[])
 {
-  CURL *curl;
+  CURL *easy;
   struct read_ctx rctx;
+  CURLcode res;
   const char *payload = "Hello, friend!";
-
-  CURLcode result = curl_global_init(CURL_GLOBAL_ALL);
-  if(result != CURLE_OK)
-    return (int)result;
 
   memset(&rctx, 0, sizeof(rctx));
 
-  curl = curl_easy_init();
-  if(curl) {
-    if(argc == 2)
-      curl_easy_setopt(curl, CURLOPT_URL, argv[1]);
-    else
-      curl_easy_setopt(curl, CURLOPT_URL, "wss://example.com");
+  easy = curl_easy_init();
+  if(!easy)
+    return 1;
 
-    curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, write_cb);
-    curl_easy_setopt(curl, CURLOPT_WRITEDATA, curl);
-    curl_easy_setopt(curl, CURLOPT_READFUNCTION, read_cb);
-    /* tell curl that we want to send the payload */
-    rctx.curl = curl;
-    rctx.blen = strlen(payload);
-    memcpy(rctx.buf, payload, rctx.blen);
-    curl_easy_setopt(curl, CURLOPT_READDATA, &rctx);
-    curl_easy_setopt(curl, CURLOPT_UPLOAD, 1L);
+  if(argc == 2)
+    curl_easy_setopt(easy, CURLOPT_URL, argv[1]);
+  else
+    curl_easy_setopt(easy, CURLOPT_URL, "wss://example.com");
 
-    /* Perform the request, result gets the return code */
-    result = curl_easy_perform(curl);
-    /* Check for errors */
-    if(result != CURLE_OK)
-      fprintf(stderr, "curl_easy_perform() failed: %s\n",
-              curl_easy_strerror(result));
+  curl_easy_setopt(easy, CURLOPT_WRITEFUNCTION, writecb);
+  curl_easy_setopt(easy, CURLOPT_WRITEDATA, easy);
+  curl_easy_setopt(easy, CURLOPT_READFUNCTION, readcb);
+  /* tell curl that we want to send the payload */
+  rctx.easy = easy;
+  rctx.blen = strlen(payload);
+  memcpy(rctx.buf, payload, rctx.blen);
+  curl_easy_setopt(easy, CURLOPT_READDATA, &rctx);
+  curl_easy_setopt(easy, CURLOPT_UPLOAD, 1L);
 
-    /* always cleanup */
-    curl_easy_cleanup(curl);
-  }
-  curl_global_cleanup();
-  return (int)result;
+
+  /* Perform the request, res gets the return code */
+  res = curl_easy_perform(easy);
+  /* Check for errors */
+  if(res != CURLE_OK)
+    fprintf(stderr, "curl_easy_perform() failed: %s\n",
+            curl_easy_strerror(res));
+
+  /* always cleanup */
+  curl_easy_cleanup(easy);
+  return 0;
 }

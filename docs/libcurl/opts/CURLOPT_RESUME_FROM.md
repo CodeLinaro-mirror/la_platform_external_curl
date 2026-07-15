@@ -53,7 +53,6 @@ int main(void)
 {
   CURL *curl = curl_easy_init();
   if(curl) {
-    CURLcode result;
     long size_of_file = 6789;
 
     curl_easy_setopt(curl, CURLOPT_URL, "ftp://example.com");
@@ -68,8 +67,7 @@ int main(void)
     curl_easy_setopt(curl, CURLOPT_INFILESIZE, size_of_file);
 
     /* Perform the request */
-    result = curl_easy_perform(curl);
-    curl_easy_cleanup(curl);
+    curl_easy_perform(curl);
   }
 }
 ~~~

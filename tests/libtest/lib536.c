@@ -23,21 +23,24 @@
  ***************************************************************************/
 #include "first.h"
 
+#include "memdebug.h"
+
 static void proxystat(CURL *curl)
 {
   long wasproxy;
   if(!curl_easy_getinfo(curl, CURLINFO_USED_PROXY, &wasproxy)) {
-    curl_mprintf("This %sthe proxy\n", wasproxy ? "used " : "DID NOT use ");
+    curl_mprintf("This %sthe proxy\n", wasproxy ? "used ":
+                 "DID NOT use ");
   }
 }
 
 static CURLcode test_lib536(const char *URL)
 {
-  CURLcode result = CURLE_OK;
+  CURLcode res = CURLE_OK;
   CURL *curl;
   struct curl_slist *host = NULL;
 
-  static const char *url_with_proxy = "http://usingproxy.test/";
+  static const char *url_with_proxy = "http://usingproxy.com/";
   const char *url_without_proxy = libtest_arg2;
 
   if(curl_global_init(CURL_GLOBAL_ALL) != CURLE_OK) {
@@ -56,18 +59,18 @@ static CURLcode test_lib536(const char *URL)
   if(!host)
     goto test_cleanup;
 
-  easy_setopt(curl, CURLOPT_RESOLVE, host);
-  easy_setopt(curl, CURLOPT_PROXY, URL);
-  easy_setopt(curl, CURLOPT_URL, url_with_proxy);
-  easy_setopt(curl, CURLOPT_NOPROXY, "goingdirect.test");
-  easy_setopt(curl, CURLOPT_VERBOSE, 1L);
+  test_setopt(curl, CURLOPT_RESOLVE, host);
+  test_setopt(curl, CURLOPT_PROXY, URL);
+  test_setopt(curl, CURLOPT_URL, url_with_proxy);
+  test_setopt(curl, CURLOPT_NOPROXY, "goingdirect.com");
+  test_setopt(curl, CURLOPT_VERBOSE, 1L);
 
-  result = curl_easy_perform(curl);
-  if(!result) {
+  res = curl_easy_perform(curl);
+  if(!res) {
     proxystat(curl);
-    easy_setopt(curl, CURLOPT_URL, url_without_proxy);
-    result = curl_easy_perform(curl);
-    if(!result)
+    test_setopt(curl, CURLOPT_URL, url_without_proxy);
+    res = curl_easy_perform(curl);
+    if(!res)
       proxystat(curl);
   }
 
@@ -77,5 +80,5 @@ test_cleanup:
   curl_slist_free_all(host);
   curl_global_cleanup();
 
-  return result;
+  return res;
 }

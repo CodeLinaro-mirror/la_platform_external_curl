@@ -25,60 +25,58 @@
 
 #include "first.h"
 
+#include "memdebug.h"
+
 static CURLcode test_lib591(const char *URL)
 {
-  CURL *curl = NULL;
+  CURL *easy = NULL;
   CURLM *multi = NULL;
-  CURLcode result = CURLE_OK;
+  CURLcode res = CURLE_OK;
   int running;
   int msgs_left;
   CURLMsg *msg;
   FILE *upload = NULL;
-  curl_off_t accept_timeout;
-
-  if(curlx_str_number(&libtest_arg2, &accept_timeout, 65535))
-    return TEST_ERR_MAJOR_BAD;
 
   start_test_timing();
 
-  upload = curlx_fopen(libtest_arg3, "rb");
+  upload = fopen(libtest_arg3, "rb");
   if(!upload) {
-    char errbuf[STRERROR_LEN];
     curl_mfprintf(stderr, "fopen() failed with error (%d) %s\n",
-                  errno, curlx_strerror(errno, errbuf, sizeof(errbuf)));
+                  errno, strerror(errno));
     curl_mfprintf(stderr, "Error opening file '%s'\n", libtest_arg3);
     return TEST_ERR_FOPEN;
   }
 
   res_global_init(CURL_GLOBAL_ALL);
-  if(result) {
-    curlx_fclose(upload);
-    return result;
+  if(res) {
+    fclose(upload);
+    return res;
   }
 
-  easy_init(curl);
+  easy_init(easy);
 
   /* go verbose */
-  easy_setopt(curl, CURLOPT_VERBOSE, 1L);
+  easy_setopt(easy, CURLOPT_VERBOSE, 1L);
 
   /* specify target */
-  easy_setopt(curl, CURLOPT_URL, URL);
+  easy_setopt(easy, CURLOPT_URL, URL);
 
   /* enable uploading */
-  easy_setopt(curl, CURLOPT_UPLOAD, 1L);
+  easy_setopt(easy, CURLOPT_UPLOAD, 1L);
 
   /* data pointer for the file read function */
-  easy_setopt(curl, CURLOPT_READDATA, upload);
+  easy_setopt(easy, CURLOPT_READDATA, upload);
 
   /* use active mode FTP */
-  easy_setopt(curl, CURLOPT_FTPPORT, "-");
+  easy_setopt(easy, CURLOPT_FTPPORT, "-");
 
   /* server connection timeout */
-  easy_setopt(curl, CURLOPT_ACCEPTTIMEOUT_MS, (long)(accept_timeout * 1000));
+  easy_setopt(easy, CURLOPT_ACCEPTTIMEOUT_MS,
+              strtol(libtest_arg2, NULL, 10)*1000);
 
   multi_init(multi);
 
-  multi_add_handle(multi, curl);
+  multi_add_handle(multi, easy);
 
   for(;;) {
     struct timeval interval;
@@ -114,8 +112,8 @@ static CURLcode test_lib591(const char *URL)
 #else
       itimeout = (int)timeout;
 #endif
-      interval.tv_sec = itimeout / 1000;
-      interval.tv_usec = (itimeout % 1000) * 1000;
+      interval.tv_sec = itimeout/1000;
+      interval.tv_usec = (itimeout%1000)*1000;
     }
     else {
       interval.tv_sec = 0;
@@ -129,18 +127,18 @@ static CURLcode test_lib591(const char *URL)
 
   msg = curl_multi_info_read(multi, &msgs_left);
   if(msg)
-    result = msg->data.result;
+    res = msg->data.result;
 
 test_cleanup:
 
   /* undocumented cleanup sequence - type UA */
 
   curl_multi_cleanup(multi);
-  curl_easy_cleanup(curl);
+  curl_easy_cleanup(easy);
   curl_global_cleanup();
 
   /* close the local file */
-  curlx_fclose(upload);
+  fclose(upload);
 
-  return result;
+  return res;
 }

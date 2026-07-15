@@ -23,12 +23,14 @@
  ***************************************************************************/
 #include "first.h"
 
+#include "memdebug.h"
+
 static int loadfile(const char *filename, void **filedata, size_t *filesize)
 {
   size_t datasize = 0;
   void *data = NULL;
   if(filename) {
-    FILE *fInCert = curlx_fopen(filename, "rb");
+    FILE *fInCert = fopen(filename, "rb");
 
     if(fInCert) {
       long cert_tell = 0;
@@ -42,15 +44,17 @@ static int loadfile(const char *filename, void **filedata, size_t *filesize)
       if(continue_reading)
         continue_reading = fseek(fInCert, 0, SEEK_SET) == 0;
       if(continue_reading)
-        data = curlx_malloc(datasize + 1);
-      if(!data || ((int)fread(data, datasize, 1, fInCert) != 1))
+        data = malloc(datasize + 1);
+      if((!data) ||
+         ((int)fread(data, datasize, 1, fInCert) != 1))
         continue_reading = FALSE;
-      curlx_fclose(fInCert);
+      fclose(fInCert);
       if(!continue_reading) {
-        curlx_safefree(data);
+        free(data);
         datasize = 0;
+        data = NULL;
       }
-    }
+   }
   }
   *filesize = datasize;
   *filedata = data;
@@ -59,7 +63,7 @@ static int loadfile(const char *filename, void **filedata, size_t *filesize)
 
 static CURLcode test_cert_blob(const char *url, const char *cafile)
 {
-  CURLcode result = CURLE_OUT_OF_MEMORY;
+  CURLcode code = CURLE_OUT_OF_MEMORY;
   CURL *curl;
   struct curl_blob blob;
   size_t certsize;
@@ -82,33 +86,34 @@ static CURLcode test_cert_blob(const char *url, const char *cafile)
     blob.len = certsize;
     blob.flags = CURL_BLOB_COPY;
     curl_easy_setopt(curl, CURLOPT_CAINFO_BLOB, &blob);
-    curlx_free(certdata);
-    result = curl_easy_perform(curl);
+    free(certdata);
+    code = curl_easy_perform(curl);
   }
   curl_easy_cleanup(curl);
 
-  return result;
+  return code;
 }
 
 static CURLcode test_lib678(const char *URL)
 {
-  CURLcode result = CURLE_OK;
+  CURLcode res = CURLE_OK;
   curl_global_init(CURL_GLOBAL_DEFAULT);
   if(!strcmp("check", URL)) {
+    CURL *e;
     CURLcode w = CURLE_OK;
-    struct curl_blob blob = { CURL_UNCONST("silly"), 5, 0 };
-    CURL *curl = curl_easy_init();
-    if(curl) {
-      w = curl_easy_setopt(curl, CURLOPT_CAINFO_BLOB, &blob);
+    struct curl_blob blob = {0};
+    e = curl_easy_init();
+    if(e) {
+      w = curl_easy_setopt(e, CURLOPT_CAINFO_BLOB, &blob);
       if(w)
         curl_mprintf("CURLOPT_CAINFO_BLOB is not supported\n");
-      curl_easy_cleanup(curl);
+      curl_easy_cleanup(e);
     }
-    result = w;
+    res = w;
   }
   else
-    result = test_cert_blob(URL, libtest_arg2);
+    res = test_cert_blob(URL, libtest_arg2);
 
   curl_global_cleanup();
-  return result;
+  return res;
 }

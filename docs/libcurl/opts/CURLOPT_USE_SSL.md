@@ -40,23 +40,16 @@ This is for enabling SSL/TLS when you use FTP, SMTP, POP3, IMAP etc.
 
 ## CURLUSESSL_NONE
 
-Do not attempt to use SSL.
+do not attempt to use SSL.
 
 ## CURLUSESSL_TRY
 
 Try using SSL, proceed as normal otherwise. Note that server may close the
-connection if the negotiation fails. This level is *insecure* and should be
-avoided since it allows the connection to remain unprotected.
+connection if the negotiation does not succeed.
 
 ## CURLUSESSL_CONTROL
 
 Require SSL for the control connection or fail with *CURLE_USE_SSL_FAILED*.
-This level is partially *insecure* and should be avoided since it lets the
-data connection remain unprotected.
-
-This level is meant for FTP, since that is the only protocol with separate
-connections for control and data. If used for IMAP, POP3 or SMTP it equals
-`CURLUSESSL_ALL`.
 
 ## CURLUSESSL_ALL
 
@@ -75,15 +68,13 @@ int main(void)
 {
   CURL *curl = curl_easy_init();
   if(curl) {
-    CURLcode result;
     curl_easy_setopt(curl, CURLOPT_URL, "ftp://example.com/dir/file.ext");
 
     /* require use of SSL for this, or fail */
     curl_easy_setopt(curl, CURLOPT_USE_SSL, CURLUSESSL_ALL);
 
     /* Perform the request */
-    result = curl_easy_perform(curl);
-    curl_easy_cleanup(curl);
+    curl_easy_perform(curl);
   }
 }
 ~~~

@@ -56,7 +56,7 @@ specified in the *type* argument. This function must return 0. The *data*
 pointed to by the char * passed to this function is not null-terminated, but
 is exactly of the *size* as told by the *size* argument.
 
-**WARNING:** this callback may receive sensitive contents from headers and
+**WARNING** this callback may receive sensitive contents from headers and
 data, including information sent as **CURLINFO_TEXT**.
 
 The *clientp* argument is the pointer set with CURLOPT_DEBUGDATA(3).
@@ -96,8 +96,8 @@ The data is SSL/TLS (binary) data received from the peer.
 
 ##
 
-**WARNING:** This callback may be called with the curl *handle* set to an
-internal handle. (Added in 8.4.0)
+WARNING: This callback may be called with the curl *handle* set to an internal
+handle. (Added in 8.4.0)
 
 If you need to distinguish your curl *handle* from internal handles then set
 CURLOPT_PRIVATE(3) on your handle.
@@ -111,14 +111,15 @@ NULL
 # EXAMPLE
 
 ~~~c
-static void dump(const char *text,
-                 FILE *stream, unsigned char *ptr, size_t size)
+static
+void dump(const char *text,
+          FILE *stream, unsigned char *ptr, size_t size)
 {
   size_t i;
   size_t c;
   unsigned int width = 0x10;
 
-  fprintf(stream, "%s, %lu bytes (0x%lx)\n",
+  fprintf(stream, "%s, %10.10ld bytes (0x%8.8lx)\n",
           text, (long)size, (long)size);
 
   for(i = 0; i < size; i += width) {
@@ -142,9 +143,10 @@ static void dump(const char *text,
   }
 }
 
-static int my_trace(CURL *handle, curl_infotype type,
-                    char *data, size_t size,
-                    void *clientp)
+static
+int my_trace(CURL *handle, curl_infotype type,
+             char *data, size_t size,
+             void *clientp)
 {
   const char *text;
   (void)handle;
@@ -154,7 +156,6 @@ static int my_trace(CURL *handle, curl_infotype type,
   case CURLINFO_TEXT:
     fputs("== Info: ", stderr);
     fwrite(data, size, 1, stderr);
-    return 0;
   default: /* in case a new one is introduced to shock us */
     return 0;
 
@@ -185,7 +186,7 @@ static int my_trace(CURL *handle, curl_infotype type,
 int main(void)
 {
   CURL *curl;
-  CURLcode result;
+  CURLcode res;
 
   curl = curl_easy_init();
   if(curl) {
@@ -198,11 +199,11 @@ int main(void)
     curl_easy_setopt(curl, CURLOPT_FOLLOWLOCATION, 1L);
 
     curl_easy_setopt(curl, CURLOPT_URL, "https://example.com/");
-    result = curl_easy_perform(curl);
+    res = curl_easy_perform(curl);
     /* Check for errors */
-    if(result != CURLE_OK)
+    if(res != CURLE_OK)
       fprintf(stderr, "curl_easy_perform() failed: %s\n",
-              curl_easy_strerror(result));
+              curl_easy_strerror(res));
 
     /* always cleanup */
     curl_easy_cleanup(curl);

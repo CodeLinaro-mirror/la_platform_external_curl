@@ -28,6 +28,7 @@
 #include "first.h"
 
 #include "testtrace.h"
+#include "memdebug.h"
 
 static size_t current_offset = 0;
 static char databuf[70000]; /* MUST be more than 64k OR
@@ -35,10 +36,10 @@ static char databuf[70000]; /* MUST be more than 64k OR
 
 static size_t t552_read_cb(char *ptr, size_t size, size_t nmemb, void *stream)
 {
-  size_t amount = nmemb * size; /* Total bytes curl wants */
-  size_t available = sizeof(databuf) - current_offset; /* What we have to
-                                                          give */
-  size_t given = amount < available ? amount : available; /* What is given */
+  size_t  amount = nmemb * size; /* Total bytes curl wants */
+  size_t  available = sizeof(databuf) - current_offset; /* What we have to
+                                                           give */
+  size_t  given = amount < available ? amount : available; /* What is given */
   (void)stream;
   memcpy(ptr, databuf + current_offset, given);
   current_offset += given;
@@ -53,7 +54,7 @@ static size_t t552_write_cb(char *ptr, size_t size, size_t nmemb, void *stream)
   return amount;
 }
 
-static curlioerr ioctl_callback(CURL *curl, int cmd, void *clientp)
+static curlioerr ioctl_callback(CURL *handle, int cmd, void *clientp)
 {
   (void)clientp;
   if(cmd == CURLIOCMD_RESTARTREAD) {
@@ -62,14 +63,14 @@ static curlioerr ioctl_callback(CURL *curl, int cmd, void *clientp)
     current_offset = 0;
     return CURLIOE_OK;
   }
-  (void)curl;
+  (void)handle;
   return CURLIOE_UNKNOWNCMD;
 }
 
 static CURLcode test_lib552(const char *URL)
 {
   CURL *curl;
-  CURLcode result = CURLE_OK;
+  CURLcode res = CURLE_OK;
   size_t i;
   static const char fill[] = "test data";
 
@@ -79,41 +80,41 @@ static CURLcode test_lib552(const char *URL)
   global_init(CURL_GLOBAL_ALL);
   easy_init(curl);
 
-  easy_setopt(curl, CURLOPT_DEBUGFUNCTION, libtest_debug_cb);
-  easy_setopt(curl, CURLOPT_DEBUGDATA, &debug_config);
+  test_setopt(curl, CURLOPT_DEBUGFUNCTION, libtest_debug_cb);
+  test_setopt(curl, CURLOPT_DEBUGDATA, &debug_config);
   /* the DEBUGFUNCTION has no effect until we enable VERBOSE */
-  easy_setopt(curl, CURLOPT_VERBOSE, 1L);
+  test_setopt(curl, CURLOPT_VERBOSE, 1L);
 
   /* setup repeated data string */
   for(i = 0; i < sizeof(databuf); ++i)
     databuf[i] = fill[i % sizeof(fill)];
 
   /* Post */
-  easy_setopt(curl, CURLOPT_POST, 1L);
+  test_setopt(curl, CURLOPT_POST, 1L);
 
   /* Setup read callback */
-  easy_setopt(curl, CURLOPT_POSTFIELDSIZE, (long)sizeof(databuf));
-  easy_setopt(curl, CURLOPT_READFUNCTION, t552_read_cb);
+  test_setopt(curl, CURLOPT_POSTFIELDSIZE, (long)sizeof(databuf));
+  test_setopt(curl, CURLOPT_READFUNCTION, t552_read_cb);
 
   /* Write callback */
-  easy_setopt(curl, CURLOPT_WRITEFUNCTION, t552_write_cb);
+  test_setopt(curl, CURLOPT_WRITEFUNCTION, t552_write_cb);
 
   /* Ioctl function */
-  easy_setopt(curl, CURLOPT_IOCTLFUNCTION, ioctl_callback);
+  test_setopt(curl, CURLOPT_IOCTLFUNCTION, ioctl_callback);
 
-  easy_setopt(curl, CURLOPT_PROXY, libtest_arg2);
+  test_setopt(curl, CURLOPT_PROXY, libtest_arg2);
 
-  easy_setopt(curl, CURLOPT_URL, URL);
+  test_setopt(curl, CURLOPT_URL, URL);
 
   /* Accept any auth. But for this bug configure proxy with DIGEST, basic
      might work too, not NTLM */
-  easy_setopt(curl, CURLOPT_PROXYAUTH, CURLAUTH_ANY);
+  test_setopt(curl, CURLOPT_PROXYAUTH, CURLAUTH_ANY);
 
-  result = curl_easy_perform(curl);
+  res = curl_easy_perform(curl);
 
 test_cleanup:
 
   curl_easy_cleanup(curl);
   curl_global_cleanup();
-  return result;
+  return res;
 }

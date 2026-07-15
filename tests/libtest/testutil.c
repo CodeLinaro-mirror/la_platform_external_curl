@@ -21,9 +21,11 @@
  * SPDX-License-Identifier: curl
  *
  ***************************************************************************/
-#include "first.h"
+#include "testutil.h"
 
-/* build request URL */
+#include "memdebug.h"
+
+/* build request url */
 char *tutil_suburl(const char *base, int i)
 {
   return curl_maprintf("%s%.4d", base, i);
@@ -38,20 +40,16 @@ void tutil_rlim2str(char *buf, size_t len, rlim_t val)
     return;
   }
 #endif
-  if(sizeof(rlim_t) == SIZEOF_INT)
-    curl_msnprintf(buf, len, "%u", (unsigned int)val);
+#ifdef HAVE_LONGLONG
+  if(sizeof(rlim_t) > sizeof(long))
+    curl_msnprintf(buf, len, "%llu", (unsigned long long)val);
   else
-    curl_msnprintf(buf, len, "%lu", (unsigned long)val);
+#endif
+  {
+    if(sizeof(rlim_t) < sizeof(long))
+      curl_msnprintf(buf, len, "%u", (unsigned int)val);
+    else
+      curl_msnprintf(buf, len, "%lu", (unsigned long)val);
+  }
 }
 #endif
-
-/*
- * Handy CURLOPT_WRITEFUNCTION for tests that do not need to keep received
- * data.
- */
-size_t tutil_throwaway_cb(char *data, size_t n, size_t l, void *userp)
-{
-  (void)data;
-  (void)userp;
-  return n * l;
-}
