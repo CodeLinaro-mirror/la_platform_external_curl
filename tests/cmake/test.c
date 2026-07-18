@@ -21,15 +21,12 @@
  * SPDX-License-Identifier: curl
  *
  ***************************************************************************/
-#include <curl/curl.h>
+#include "curl/curl.h"
 #include <stdio.h>
 
-int main(int argc, const char **argv)
+int main(int argc, char **argv)
 {
   (void)argc;
-  puts("libcurl C test:");
-  puts(argv[0]);
-  puts(curl_version());
-  puts("---");
+  printf("libcurl test: |%s|%s|\n", argv[0], curl_version());
   return 0;
 }

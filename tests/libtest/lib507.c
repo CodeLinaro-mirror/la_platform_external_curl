@@ -23,13 +23,15 @@
  ***************************************************************************/
 #include "first.h"
 
+#include "memdebug.h"
+
 static CURLcode test_lib507(const char *URL)
 {
-  CURL *curl = NULL;
+  CURL *curls = NULL;
   CURLM *multi = NULL;
   int still_running;
   CURLcode i = TEST_ERR_MAJOR_BAD;
-  CURLcode result = CURLE_OK;
+  CURLcode res = CURLE_OK;
   CURLMsg *msg;
 
   start_test_timing();
@@ -38,12 +40,12 @@ static CURLcode test_lib507(const char *URL)
 
   multi_init(multi);
 
-  easy_init(curl);
+  easy_init(curls);
 
-  easy_setopt(curl, CURLOPT_URL, URL);
-  easy_setopt(curl, CURLOPT_HEADER, 1L);
+  easy_setopt(curls, CURLOPT_URL, URL);
+  easy_setopt(curls, CURLOPT_HEADER, 1L);
 
-  multi_add_handle(multi, curl);
+  multi_add_handle(multi, curls);
 
   multi_perform(multi, &still_running);
 
@@ -86,11 +88,11 @@ test_cleanup:
   /* undocumented cleanup sequence - type UA */
 
   curl_multi_cleanup(multi);
-  curl_easy_cleanup(curl);
+  curl_easy_cleanup(curls);
   curl_global_cleanup();
 
-  if(result)
-    i = result;
+  if(res)
+    i = res;
 
   return i; /* return the final return code */
 }

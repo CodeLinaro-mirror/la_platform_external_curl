@@ -1,8 +1,9 @@
-<?xml version="1.0" encoding="US-ASCII"?>
 <testcase>
+#
 # For this test the server rejects the EPRT command,
 # code in lib591 makes use of curl_multi_timeout()
 # and server does not establish data connection.
+#
 <info>
 <keywords>
 FTP
@@ -48,11 +49,11 @@ Moooooooooooo for %TESTNUMBER
 <verify>
 # Strip off parts of the PORT and EPRT commands that might differ
 <strippart>
-s/^PORT (\S*)/PORT/
-s/^EPRT \|1\|(\S*)/EPRT \|1\|/
+s/^PORT (.*)/PORT/
+s/^EPRT \|1\|(.*)/EPRT \|1\|/
 </strippart>
 # a 421 response must prevent further commands from being sent
-<protocol crlf="yes">
+<protocol>
 USER anonymous
 PASS ftp@example.com
 PWD

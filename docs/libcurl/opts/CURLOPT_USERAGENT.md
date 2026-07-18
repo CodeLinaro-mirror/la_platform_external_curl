@@ -51,13 +51,11 @@ int main(void)
 {
   CURL *curl = curl_easy_init();
   if(curl) {
-    CURLcode result;
     curl_easy_setopt(curl, CURLOPT_URL, "https://example.com");
 
     curl_easy_setopt(curl, CURLOPT_USERAGENT, "Dark Secret Ninja/1.0");
 
-    result = curl_easy_perform(curl);
-    curl_easy_cleanup(curl);
+    curl_easy_perform(curl);
   }
 }
 ~~~

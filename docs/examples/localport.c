@@ -26,16 +26,12 @@
  * </DESC>
  */
 #include <stdio.h>
-
 #include <curl/curl.h>
 
 int main(void)
 {
   CURL *curl;
-
-  CURLcode result = curl_global_init(CURL_GLOBAL_ALL);
-  if(result != CURLE_OK)
-    return (int)result;
+  CURLcode res = CURLE_OK;
 
   curl = curl_easy_init();
   if(curl) {
@@ -47,13 +43,11 @@ int main(void)
     curl_easy_setopt(curl, CURLOPT_LOCALPORTRANGE, 10L);
     curl_easy_setopt(curl, CURLOPT_URL, "https://curl.se/");
 
-    result = curl_easy_perform(curl);
+    res = curl_easy_perform(curl);
 
     /* always cleanup */
     curl_easy_cleanup(curl);
   }
 
-  curl_global_cleanup();
-
-  return (int)result;
+  return (int)res;
 }

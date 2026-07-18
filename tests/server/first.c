@@ -24,11 +24,12 @@
 #include "first.h"
 
 #include <stdio.h>
+#include <string.h>
 
-int main(int argc, const char **argv)
+int main(int argc, char **argv)
 {
   entry_func_t entry_func;
-  const char *entry_name;
+  char *entry_name;
   size_t tmp;
 
   if(argc < 2) {
@@ -39,7 +40,7 @@ int main(int argc, const char **argv)
   entry_name = argv[1];
   entry_func = NULL;
   for(tmp = 0; s_entries[tmp].ptr; ++tmp) {
-    if(!strcmp(entry_name, s_entries[tmp].name)) {
+    if(strcmp(entry_name, s_entries[tmp].name) == 0) {
       entry_func = s_entries[tmp].ptr;
       break;
     }
@@ -49,11 +50,6 @@ int main(int argc, const char **argv)
     fprintf(stderr, "Test '%s' not found.\n", entry_name);
     return 99;
   }
-
-#ifdef _WIN32
-  if(win32_init())
-    return 2;
-#endif
 
   return entry_func(argc - 1, argv + 1);
 }

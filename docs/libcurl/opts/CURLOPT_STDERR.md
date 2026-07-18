@@ -33,7 +33,7 @@ data.
 
 If you are using libcurl as a Windows DLL, this option causes an exception and
 a crash in the library since it cannot access a FILE * passed on from the
-application. A workaround is to instead use CURLOPT_DEBUGFUNCTION(3).
+application. A work-around is to instead use CURLOPT_DEBUGFUNCTION(3).
 
 # DEFAULT
 
@@ -46,20 +46,14 @@ stderr
 ~~~c
 int main(void)
 {
-  CURL *curl;
+  CURL *curl = curl_easy_init();
   FILE *filep = fopen("dump", "wb");
-  if(!filep)
-    return 1;
-  curl = curl_easy_init();
   if(curl) {
-    CURLcode result;
     curl_easy_setopt(curl, CURLOPT_URL, "https://example.com");
     curl_easy_setopt(curl, CURLOPT_STDERR, filep);
 
-    result = curl_easy_perform(curl);
-    curl_easy_cleanup(curl);
+    curl_easy_perform(curl);
   }
-  fclose(filep);
 }
 ~~~
 

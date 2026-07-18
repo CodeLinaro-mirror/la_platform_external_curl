@@ -29,57 +29,50 @@
 #include <stdio.h>
 #include <string.h>
 
+/* curl stuff */
 #include <curl/curl.h>
 
 /*
- * Download an HTTP file.
+ * Simply download an HTTP file.
  */
 int main(void)
 {
-  CURL *curl;
+  CURL *http_handle;
+  CURLM *multi_handle;
+  int still_running = 1; /* keep number of running handles */
 
-  CURLcode result = curl_global_init(CURL_GLOBAL_ALL);
-  if(result != CURLE_OK)
-    return (int)result;
+  curl_global_init(CURL_GLOBAL_DEFAULT);
 
-  curl = curl_easy_init();
-  if(curl) {
+  http_handle = curl_easy_init();
 
-    CURLM *multi;
-    int still_running = 1; /* keep number of running handles */
+  /* set the options (I left out a few, you get the point anyway) */
+  curl_easy_setopt(http_handle, CURLOPT_URL, "https://www.example.com/");
 
-    /* set the options (I left out a few, you get the point anyway) */
-    curl_easy_setopt(curl, CURLOPT_URL, "https://www.example.com/");
+  /* init a multi stack */
+  multi_handle = curl_multi_init();
 
-    /* init a multi stack */
-    multi = curl_multi_init();
-    if(multi) {
+  /* add the individual transfers */
+  curl_multi_add_handle(multi_handle, http_handle);
 
-      /* add the individual transfers */
-      curl_multi_add_handle(multi, curl);
+  do {
+    CURLMcode mc = curl_multi_perform(multi_handle, &still_running);
 
-      do {
-        CURLMcode mresult = curl_multi_perform(multi, &still_running);
+    if(!mc)
+      /* wait for activity, timeout or "nothing" */
+      mc = curl_multi_poll(multi_handle, NULL, 0, 1000, NULL);
 
-        if(!mresult)
-          /* wait for activity, timeout or "nothing" */
-          mresult = curl_multi_poll(multi, NULL, 0, 1000, NULL);
-
-        if(mresult) {
-          fprintf(stderr, "curl_multi_poll() failed, code %d.\n",
-                  (int)mresult);
-          break;
-        }
-
-      } while(still_running);
-
-      curl_multi_remove_handle(multi, curl);
-
-      curl_multi_cleanup(multi);
+    if(mc) {
+      fprintf(stderr, "curl_multi_poll() failed, code %d.\n", (int)mc);
+      break;
     }
 
-    curl_easy_cleanup(curl);
-  }
+  } while(still_running);
+
+  curl_multi_remove_handle(multi_handle, http_handle);
+
+  curl_easy_cleanup(http_handle);
+
+  curl_multi_cleanup(multi_handle);
 
   curl_global_cleanup();
 

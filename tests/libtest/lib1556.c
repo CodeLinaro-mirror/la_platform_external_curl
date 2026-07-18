@@ -23,6 +23,8 @@
  ***************************************************************************/
 #include "first.h"
 
+#include "memdebug.h"
+
 struct headerinfo {
   size_t largest;
 };
@@ -42,10 +44,10 @@ static size_t header(char *ptr, size_t size, size_t nmemb, void *stream)
 
 static CURLcode test_lib1556(const char *URL)
 {
-  CURL *curl = NULL;
   CURLcode code;
-  CURLcode result = CURLE_OK;
-  struct headerinfo info = { 0 };
+  CURL *curl = NULL;
+  CURLcode res = CURLE_OK;
+  struct headerinfo info = {0};
 
   global_init(CURL_GLOBAL_ALL);
 
@@ -57,11 +59,11 @@ static CURLcode test_lib1556(const char *URL)
   easy_setopt(curl, CURLOPT_URL, URL);
 
   code = curl_easy_perform(curl);
-  if(code != CURLE_OK) {
+  if(CURLE_OK != code) {
     curl_mfprintf(stderr, "%s:%d curl_easy_perform() failed, "
                   "with code %d (%s)\n",
-                  __FILE__, __LINE__, (int)code, curl_easy_strerror(code));
-    result = TEST_ERR_MAJOR_BAD;
+                  __FILE__, __LINE__, code, curl_easy_strerror(code));
+    res = TEST_ERR_MAJOR_BAD;
     goto test_cleanup;
   }
 
@@ -72,5 +74,5 @@ test_cleanup:
   curl_easy_cleanup(curl);
   curl_global_cleanup();
 
-  return result;
+  return res;
 }

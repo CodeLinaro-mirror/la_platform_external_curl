@@ -29,7 +29,7 @@ import os
 import socket
 import subprocess
 import time
-from datetime import datetime, timedelta
+from datetime import timedelta, datetime
 from json import JSONEncoder
 from typing import Dict
 
@@ -55,7 +55,6 @@ class Caddy:
         self._conf_file = os.path.join(self._caddy_dir, 'Caddyfile')
         self._error_log = os.path.join(self._caddy_dir, 'caddy.log')
         self._tmp_dir = os.path.join(self._caddy_dir, 'tmp')
-        self._error_fd = None
         self._process = None
         self._http_port = 0
         self._https_port = 0
@@ -68,11 +67,6 @@ class Caddy:
     @property
     def port(self) -> int:
         return self._https_port
-
-    def close_log(self):
-        if self._error_fd:
-            self._error_fd.close()
-            self._error_fd = None
 
     def clear_logs(self):
         self._rmf(self._error_log)
@@ -113,8 +107,8 @@ class Caddy:
         args = [
             self._caddy, 'run'
         ]
-        self._error_fd = open(self._error_log, 'a')
-        self._process = subprocess.Popen(args=args, cwd=self._caddy_dir, stderr=self._error_fd)
+        caddyerr = open(self._error_log, 'a')
+        self._process = subprocess.Popen(args=args, cwd=self._caddy_dir, stderr=caddyerr)
         if self._process.returncode is not None:
             return False
         return not wait_live or self.wait_live(timeout=timedelta(seconds=Env.SERVER_TIMEOUT))
@@ -123,14 +117,9 @@ class Caddy:
         self._mkpath(self._tmp_dir)
         if self._process:
             self._process.terminate()
-            try:
-                self._process.wait(timeout=1)
-            except Exception:
-                self._process.kill()
+            self._process.wait(timeout=2)
             self._process = None
-            self.close_log()
             return not wait_dead or self.wait_dead(timeout=timedelta(seconds=5))
-        self.close_log()
         return True
 
     def restart(self):
@@ -164,19 +153,19 @@ class Caddy:
 
     def _rmf(self, path):
         if os.path.exists(path):
-            os.remove(path)
+            return os.remove(path)
 
     def _mkpath(self, path):
         if not os.path.exists(path):
-            os.makedirs(path)
+            return os.makedirs(path)
 
     def _write_config(self):
         domain1 = self.env.domain1
         creds1 = self.env.get_credentials(domain1)
-        assert creds1  # convince pytype this is not None
+        assert creds1  # convince pytype this isn't None
         domain2 = self.env.domain2
         creds2 = self.env.get_credentials(domain2)
-        assert creds2  # convince pytype this is not None
+        assert creds2  # convince pytype this isn't None
         self._mkpath(self._docs_dir)
         self._mkpath(self._tmp_dir)
         with open(os.path.join(self._docs_dir, 'data.json'), 'w') as fd:

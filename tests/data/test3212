@@ -1,19 +1,19 @@
-<?xml version="1.0" encoding="US-ASCII"?>
 <testcase>
 <info>
 <keywords>
 unittest
-uint32_tbl
+uint_bset
 </keywords>
 </info>
 
+#
 # Client-side
 <client>
 <features>
 unittest
 </features>
 <name>
-uint32_tbl unit tests
+uint_bset unit tests
 </name>
 </client>
 </testcase>

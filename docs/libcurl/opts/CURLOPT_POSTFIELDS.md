@@ -84,7 +84,6 @@ NULL
 /* send an application/x-www-form-urlencoded POST */
 int main(void)
 {
-  CURLcode result = CURLE_OK;
   CURL *curl = curl_easy_init();
   if(curl) {
     const char *data = "data to send";
@@ -97,8 +96,7 @@ int main(void)
     /* pass in a pointer to the data - libcurl does not copy */
     curl_easy_setopt(curl, CURLOPT_POSTFIELDS, data);
 
-    result = curl_easy_perform(curl);
-    curl_easy_cleanup(curl);
+    curl_easy_perform(curl);
   }
 
   /* send an application/json POST */
@@ -117,8 +115,7 @@ int main(void)
     /* pass in a pointer to the data - libcurl does not copy */
     curl_easy_setopt(curl, CURLOPT_POSTFIELDS, json);
 
-    result = curl_easy_perform(curl);
-    curl_easy_cleanup(curl);
+    curl_easy_perform(curl);
   }
 }
 ~~~

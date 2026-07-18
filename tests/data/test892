@@ -1,4 +1,3 @@
-<?xml version="1.0" encoding="US-ASCII"?>
 <testcase>
 <info>
 <keywords>
@@ -11,14 +10,15 @@ RFC5034
 </keywords>
 </info>
 
+#
 # Server-side
 <reply>
 <servercmd>
 AUTH PLAIN
 REPLY AUTH +
-REPLY %b64[shared-mailbox%00user%00secret]b64% +OK Login successful
+REPLY c2hhcmVkLW1haWxib3gAdXNlcgBzZWNyZXQ= +OK Login successful
 </servercmd>
-<data crlf="yes">
+<data>
 From: me@somewhere
 To: fake@nowhere
 
@@ -29,6 +29,7 @@ body
 </data>
 </reply>
 
+#
 # Client-side
 <client>
 <server>
@@ -42,12 +43,13 @@ pop3://%HOSTIP:%POP3PORT/%TESTNUMBER -u user:secret --sasl-authzid shared-mailbo
 </command>
 </client>
 
+#
 # Verify data after the test has been "shot"
 <verify>
-<protocol crlf="yes">
+<protocol>
 CAPA
 AUTH PLAIN
-%b64[shared-mailbox%00user%00secret]b64%
+c2hhcmVkLW1haWxib3gAdXNlcgBzZWNyZXQ=
 RETR %TESTNUMBER
 QUIT
 </protocol>

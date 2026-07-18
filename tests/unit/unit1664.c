@@ -30,11 +30,13 @@
 #include <netinet/in6.h>
 #endif
 
+#include "memdebug.h" /* LAST include file */
+
 static CURLcode t1664_setup(void)
 {
-  CURLcode result = CURLE_OK;
+  CURLcode res = CURLE_OK;
   global_init(CURL_GLOBAL_ALL);
-  return result;
+  return res;
 }
 
 static CURLcode test_unit1664(const char *arg)
@@ -55,26 +57,26 @@ static CURLcode test_unit1664(const char *arg)
   };
 
   int i;
-  curl_mprintf("curlx_str_word\n");
+  printf("curlx_str_word\n");
   for(i = 0; wordparse[i]; i++) {
     struct Curl_str out;
     const char *line = wordparse[i];
     const char *orgline = line;
     int rc = curlx_str_word(&line, &out, 7);
-    curl_mprintf("%d: (\"%s\") %d, \"%.*s\" [%d], line %d\n",
-                 i, orgline, rc, (int)out.len, out.str, (int)out.len,
-                 (int)(line - orgline));
+    printf("%u: (\"%s\") %d, \"%.*s\" [%d], line %d\n",
+           i, orgline, rc, (int)out.len, out.str, (int)out.len,
+           (int)(line - orgline));
   }
 
-  curl_mprintf("curlx_str_until\n");
+  printf("curlx_str_until\n");
   for(i = 0; wordparse[i]; i++) {
     struct Curl_str out;
     const char *line = wordparse[i];
     const char *orgline = line;
     int rc = curlx_str_until(&line, &out, 7, 'd');
-    curl_mprintf("%d: (\"%s\") %d, \"%.*s\" [%d], line %d\n",
-                 i, orgline, rc, (int)out.len, out.str, (int)out.len,
-                 (int)(line - orgline));
+    printf("%u: (\"%s\") %d, \"%.*s\" [%d], line %d\n",
+           i, orgline, rc, (int)out.len, out.str, (int)out.len,
+           (int)(line - orgline));
   }
 
   {
@@ -88,26 +90,21 @@ static CURLcode test_unit1664(const char *arg)
       "\"perfect\"",
       "\"p r e t\"",
       "\"perfec\\\"",
-      "\"trail\\\"\"",
-      "\"trail2\\\"\"",
-      "\"trail33\\\"\"",
-      "\"0\\\\\\\\\\\\\"",
-      "\"1\\\\\\\\\\\\\\\"",
       "\"\"",
       "",
       "\"longerth\"",
       NULL
     };
 
-    curl_mprintf("curlx_str_quotedword\n");
+    printf("curlx_str_quotedword\n");
     for(i = 0; qwords[i]; i++) {
       struct Curl_str out;
       const char *line = qwords[i];
       const char *orgline = line;
       int rc = curlx_str_quotedword(&line, &out, 7);
-      curl_mprintf("%d: (\"%s\") %d, \"%.*s\" [%d], line %d\n",
-                   i, orgline, rc, (int)out.len, out.str, (int)out.len,
-                   (int)(line - orgline));
+      printf("%u: (\"%s\") %d, \"%.*s\" [%d], line %d\n",
+             i, orgline, rc, (int)out.len, out.str, (int)out.len,
+             (int)(line - orgline));
     }
   }
 
@@ -122,16 +119,15 @@ static CURLcode test_unit1664(const char *arg)
       "",
       NULL
     };
-    curl_mprintf("curlx_str_single\n");
+    printf("curlx_str_single\n");
     for(i = 0; single[i]; i++) {
       const char *line = single[i];
       const char *orgline = line;
       int rc = curlx_str_single(&line, 'a');
-      curl_mprintf("%d: (\"%s\") %d, line %d\n",
-                   i, orgline, rc, (int)(line - orgline));
+      printf("%u: (\"%s\") %d, line %d\n",
+             i, orgline, rc, (int)(line - orgline));
     }
   }
-
   {
     static const char *single[] = {
       "a",
@@ -145,13 +141,13 @@ static CURLcode test_unit1664(const char *arg)
       "",
       NULL
     };
-    curl_mprintf("curlx_str_singlespace\n");
+    printf("curlx_str_singlespace\n");
     for(i = 0; single[i]; i++) {
       const char *line = single[i];
       const char *orgline = line;
       int rc = curlx_str_singlespace(&line);
-      curl_mprintf("%d: (\"%s\") %d, line %d\n",
-                   i, orgline, rc, (int)(line - orgline));
+      printf("%u: (\"%s\") %d, line %d\n",
+             i, orgline, rc, (int)(line - orgline));
     }
   }
 
@@ -166,16 +162,15 @@ static CURLcode test_unit1664(const char *arg)
       "",
       NULL
     };
-    curl_mprintf("curlx_str_single\n");
+    printf("curlx_str_single\n");
     for(i = 0; single[i]; i++) {
       const char *line = single[i];
       const char *orgline = line;
       int rc = curlx_str_single(&line, 'a');
-      curl_mprintf("%d: (\"%s\") %d, line %d\n",
-                   i, orgline, rc, (int)(line - orgline));
+      printf("%u: (\"%s\") %d, line %d\n",
+             i, orgline, rc, (int)(line - orgline));
     }
   }
-
   {
     static const char *nums[] = {
       "1",
@@ -192,14 +187,14 @@ static CURLcode test_unit1664(const char *arg)
       "",
       NULL
     };
-    curl_mprintf("curlx_str_number\n");
+    printf("curlx_str_number\n");
     for(i = 0; nums[i]; i++) {
       curl_off_t num;
       const char *line = nums[i];
       const char *orgline = line;
       int rc = curlx_str_number(&line, &num, 1235);
-      curl_mprintf("%d: (\"%s\") %d, [%" CURL_FORMAT_CURL_OFF_T "] line %d\n",
-                   i, orgline, rc, num, (int)(line - orgline));
+      printf("%u: (\"%s\") %d, [%u] line %d\n",
+             i, orgline, rc, (int)num, (int)(line - orgline));
     }
   }
 
@@ -224,13 +219,13 @@ static CURLcode test_unit1664(const char *arg)
       { "12", 10},
       {NULL, 0}
     };
-    curl_mprintf("curlx_str_number varying max\n");
+    printf("curlx_str_number varying max\n");
     for(i = 0; nums[i].str; i++) {
       curl_off_t num;
       const char *line = nums[i].str;
       const char *orgline = line;
       int rc = curlx_str_number(&line, &num, nums[i].max);
-      curl_mprintf("%d: (\"%s\") max %" CURL_FORMAT_CURL_OFF_T
+      curl_mprintf("%u: (\"%s\") max %" CURL_FORMAT_CURL_OFF_T
                    " == %d, [%" CURL_FORMAT_CURL_OFF_T "]\n",
                    i, orgline, nums[i].max, rc, num);
     }
@@ -264,13 +259,13 @@ static CURLcode test_unit1664(const char *arg)
       { "12", 16},
       {NULL, 0}
     };
-    curl_mprintf("curlx_str_hex varying max\n");
+    printf("curlx_str_hex varying max\n");
     for(i = 0; nums[i].str; i++) {
       curl_off_t num;
       const char *line = nums[i].str;
       const char *orgline = line;
       int rc = curlx_str_hex(&line, &num, nums[i].max);
-      curl_mprintf("%d: (\"%s\") max %" CURL_FORMAT_CURL_OFF_T
+      curl_mprintf("%u: (\"%s\") max %" CURL_FORMAT_CURL_OFF_T
                    " == %d, [%" CURL_FORMAT_CURL_OFF_T "]\n",
                    i, orgline, nums[i].max, rc, num);
     }
@@ -299,13 +294,13 @@ static CURLcode test_unit1664(const char *arg)
       { "8", 10},
       {NULL, 0}
     };
-    curl_mprintf("curlx_str_octal varying max\n");
+    printf("curlx_str_octal varying max\n");
     for(i = 0; nums[i].str; i++) {
       curl_off_t num;
       const char *line = nums[i].str;
       const char *orgline = line;
       int rc = curlx_str_octal(&line, &num, nums[i].max);
-      curl_mprintf("%d: (\"%s\") max %" CURL_FORMAT_CURL_OFF_T
+      curl_mprintf("%u: (\"%s\") max %" CURL_FORMAT_CURL_OFF_T
                    " == %d, [%" CURL_FORMAT_CURL_OFF_T "]\n",
                    i, orgline, nums[i].max, rc, num);
     }
@@ -315,7 +310,7 @@ static CURLcode test_unit1664(const char *arg)
     /* CURL_OFF_T is typically 9223372036854775807 */
     static const char *nums[] = {
       "9223372036854775807", /* 2^63 -1 */
-      "9223372036854775808", /* 2^63 */
+      "9223372036854775808", /* 2^63  */
       "18446744073709551615", /* 2^64 - 1 */
       "18446744073709551616", /* 2^64 */
       "18446744073709551617", /* 2^64 + 1 */
@@ -335,13 +330,13 @@ static CURLcode test_unit1664(const char *arg)
       "999999999999999999",
       NULL
     };
-    curl_mprintf("curlx_str_number / max\n");
+    printf("curlx_str_number / max\n");
     for(i = 0; nums[i]; i++) {
       curl_off_t num;
       const char *line = nums[i];
       const char *orgline = line;
       int rc = curlx_str_number(&line, &num, CURL_OFF_T_MAX);
-      curl_mprintf("%d: (\"%s\") %d, [%" CURL_FORMAT_CURL_OFF_T "] line %d\n",
+      curl_mprintf("%u: (\"%s\") %d, [%" CURL_FORMAT_CURL_OFF_T "] line %d\n",
                    i, orgline, rc, num, (int)(line - orgline));
     }
   }
@@ -361,13 +356,13 @@ static CURLcode test_unit1664(const char *arg)
       "",
       NULL
     };
-    curl_mprintf("curlx_str_newline\n");
+    printf("curlx_str_newline\n");
     for(i = 0; newl[i]; i++) {
       const char *line = newl[i];
       const char *orgline = line;
       int rc = curlx_str_newline(&line);
-      curl_mprintf("%d: (%%%02x) %d, line %d\n",
-                   i, (unsigned int)*orgline, rc, (int)(line - orgline));
+      curl_mprintf("%u: (%%%02x) %d, line %d\n",
+                   i, *orgline, rc, (int)(line - orgline));
     }
   }
 
@@ -387,14 +382,14 @@ static CURLcode test_unit1664(const char *arg)
       "",
       NULL
     };
-    curl_mprintf("curlx_str_hex\n");
+    printf("curlx_str_hex\n");
     for(i = 0; nums[i]; i++) {
       curl_off_t num;
       const char *line = nums[i];
       const char *orgline = line;
       int rc = curlx_str_hex(&line, &num, 0x1235);
-      curl_mprintf("%d: (\"%s\") %d, [%" CURL_FORMAT_CURL_OFF_T "] line %d\n",
-                   i, orgline, rc, num, (int)(line - orgline));
+      curl_mprintf("%u: (\"%s\") %d, [%u] line %d\n",
+                   i, orgline, rc, (int)num, (int)(line - orgline));
     }
   }
 
@@ -414,14 +409,14 @@ static CURLcode test_unit1664(const char *arg)
       "",
       NULL
     };
-    curl_mprintf("curlx_str_octal\n");
+    printf("curlx_str_octal\n");
     for(i = 0; nums[i]; i++) {
       curl_off_t num;
       const char *line = nums[i];
       const char *orgline = line;
       int rc = curlx_str_octal(&line, &num, 01235);
-      curl_mprintf("%d: (\"%s\") %d, [%" CURL_FORMAT_CURL_OFF_T "] line %d\n",
-                   i, orgline, rc, num, (int)(line - orgline));
+      curl_mprintf("%u: (\"%s\") %d, [%u] line %d\n",
+                   i, orgline, rc, (int)num, (int)(line - orgline));
     }
   }
 
@@ -429,7 +424,7 @@ static CURLcode test_unit1664(const char *arg)
     /* CURL_OFF_T is typically 2^63-1 */
     static const char *nums[] = {
       "777777777777777777777", /* 2^63 -1 */
-      "1000000000000000000000", /* 2^63 */
+      "1000000000000000000000", /* 2^63  */
       "111111111111111111111",
       "222222222222222222222",
       "333333333333333333333",
@@ -438,13 +433,13 @@ static CURLcode test_unit1664(const char *arg)
       "666666666666666666666",
       NULL
     };
-    curl_mprintf("curlx_str_octal / max\n");
+    printf("curlx_str_octal / max\n");
     for(i = 0; nums[i]; i++) {
       curl_off_t num;
       const char *line = nums[i];
       const char *orgline = line;
       int rc = curlx_str_octal(&line, &num, CURL_OFF_T_MAX);
-      curl_mprintf("%d: (\"%s\") %d, [%" CURL_FORMAT_CURL_OFF_T "] line %d\n",
+      curl_mprintf("%u: (\"%s\") %d, [%" CURL_FORMAT_CURL_OFF_T "] line %d\n",
                    i, orgline, rc, num, (int)(line - orgline));
     }
   }
@@ -453,7 +448,7 @@ static CURLcode test_unit1664(const char *arg)
     /* CURL_OFF_T is typically 2^63-1 */
     static const char *nums[] = {
       "7FFFFFFFFFFFFFFF", /* 2^63 -1 */
-      "8000000000000000", /* 2^63 */
+      "8000000000000000", /* 2^63  */
       "1111111111111111",
       "2222222222222222",
       "3333333333333333",
@@ -474,13 +469,13 @@ static CURLcode test_unit1664(const char *arg)
       "ABCDEF",
       NULL
     };
-    curl_mprintf("curlx_str_hex / max\n");
+    printf("curlx_str_hex / max\n");
     for(i = 0; nums[i]; i++) {
       curl_off_t num;
       const char *line = nums[i];
       const char *orgline = line;
       int rc = curlx_str_hex(&line, &num, CURL_OFF_T_MAX);
-      curl_mprintf("%d: (\"%s\") %d, [%" CURL_FORMAT_CURL_OFF_T "] line %d\n",
+      curl_mprintf("%u: (\"%s\") %d, [%" CURL_FORMAT_CURL_OFF_T "] line %d\n",
                    i, orgline, rc, num, (int)(line - orgline));
     }
   }

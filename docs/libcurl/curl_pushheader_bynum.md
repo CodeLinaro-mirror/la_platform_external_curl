@@ -33,8 +33,7 @@ elsewhere and it has no function then.
 It returns the value for the header field at the given index **num**, for
 the incoming server push request or NULL. The data pointed to is freed by
 libcurl when this callback returns. The returned pointer points to a
-"name:value" string that gets freed when this callback returns; although
-not constrained by its type, this string may not be altered.
+"name:value" string that gets freed when this callback returns.
 
 # %PROTOCOLS%
 
@@ -51,10 +50,10 @@ static int push_cb(CURL *parent,
   int i = 0;
   char *field;
   do {
-    field = curl_pushheader_bynum(headers, i);
-    if(field)
-      fprintf(stderr, "Push header: %s\n", field);
-    i++;
+     field = curl_pushheader_bynum(headers, i);
+     if(field)
+       fprintf(stderr, "Push header: %s\n", field);
+     i++;
   } while(field);
   return CURL_PUSH_OK; /* permission granted */
 }

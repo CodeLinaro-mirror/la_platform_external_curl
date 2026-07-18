@@ -20,5 +20,5 @@ Example:
 
 # `--ipv4`
 
-Request only IPv4 addresses when resolving hostnames, and not for example any
+Use IPv4 addresses only when resolving hostnames, and not for example try
 IPv6.

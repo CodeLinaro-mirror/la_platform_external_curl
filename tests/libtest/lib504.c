@@ -23,6 +23,8 @@
  ***************************************************************************/
 #include "first.h"
 
+#include "memdebug.h"
+
 /*
  * Source code in here hugely as reported in bug report 651464 by
  * Christopher R. Palmer.
@@ -32,9 +34,9 @@
  */
 static CURLcode test_lib504(const char *URL)
 {
-  CURL *curl = NULL;
-  CURLcode result = CURLE_OK;
-  CURLM *multi = NULL;
+  CURL *c = NULL;
+  CURLcode res = CURLE_OK;
+  CURLM *m = NULL;
   fd_set rd, wr, exc;
   int running;
 
@@ -42,18 +44,18 @@ static CURLcode test_lib504(const char *URL)
 
   global_init(CURL_GLOBAL_ALL);
 
-  easy_init(curl);
+  easy_init(c);
 
   /* The point here is that there must not be anything running on the given
      proxy port */
   if(libtest_arg2)
-    easy_setopt(curl, CURLOPT_PROXY, libtest_arg2);
-  easy_setopt(curl, CURLOPT_URL, URL);
-  easy_setopt(curl, CURLOPT_VERBOSE, 1L);
+    easy_setopt(c, CURLOPT_PROXY, libtest_arg2);
+  easy_setopt(c, CURLOPT_URL, URL);
+  easy_setopt(c, CURLOPT_VERBOSE, 1L);
 
-  multi_init(multi);
+  multi_init(m);
 
-  multi_add_handle(multi, curl);
+  multi_add_handle(m, c);
 
   for(;;) {
     struct timeval interval;
@@ -64,20 +66,20 @@ static CURLcode test_lib504(const char *URL)
 
     curl_mfprintf(stderr, "curl_multi_perform()\n");
 
-    multi_perform(multi, &running);
+    multi_perform(m, &running);
 
     while(running) {
-      CURLMcode mresult;
+      CURLMcode mres;
       int num;
-      mresult = curl_multi_wait(multi, NULL, 0, TEST_HANG_TIMEOUT, &num);
-      if(mresult != CURLM_OK) {
-        curl_mprintf("curl_multi_wait() returned %d\n", mresult);
-        result = TEST_ERR_MAJOR_BAD;
+      mres = curl_multi_wait(m, NULL, 0, TEST_HANG_TIMEOUT, &num);
+      if(mres != CURLM_OK) {
+        curl_mprintf("curl_multi_wait() returned %d\n", mres);
+        res = TEST_ERR_MAJOR_BAD;
         goto test_cleanup;
       }
 
       abort_on_test_timeout();
-      multi_perform(multi, &running);
+      multi_perform(m, &running);
       abort_on_test_timeout();
     }
 
@@ -86,12 +88,12 @@ static CURLcode test_lib504(const char *URL)
     if(!running) {
       /* This is where this code is expected to reach */
       int numleft;
-      CURLMsg *msg = curl_multi_info_read(multi, &numleft);
+      CURLMsg *msg = curl_multi_info_read(m, &numleft);
       curl_mfprintf(stderr, "Expected: not running\n");
       if(msg && !numleft)
-        result = TEST_ERR_SUCCESS; /* this is where we should be */
+        res = TEST_ERR_SUCCESS; /* this is where we should be */
       else
-        result = TEST_ERR_FAILURE; /* not correct */
+        res = TEST_ERR_FAILURE; /* not correct */
       break; /* done */
     }
     curl_mfprintf(stderr, "running == %d\n", running);
@@ -102,7 +104,7 @@ static CURLcode test_lib504(const char *URL)
 
     curl_mfprintf(stderr, "curl_multi_fdset()\n");
 
-    multi_fdset(multi, &rd, &wr, &exc, &maxfd);
+    multi_fdset(m, &rd, &wr, &exc, &maxfd);
 
     /* At this point, maxfd is guaranteed to be greater or equal than -1. */
 
@@ -115,10 +117,10 @@ test_cleanup:
 
   /* proper cleanup sequence - type PA */
 
-  curl_multi_remove_handle(multi, curl);
-  curl_multi_cleanup(multi);
-  curl_easy_cleanup(curl);
+  curl_multi_remove_handle(m, c);
+  curl_multi_cleanup(m);
+  curl_easy_cleanup(c);
   curl_global_cleanup();
 
-  return result;
+  return res;
 }

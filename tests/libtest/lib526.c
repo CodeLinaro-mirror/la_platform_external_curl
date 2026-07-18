@@ -42,12 +42,14 @@
 
 #include "first.h"
 
+#include "memdebug.h"
+
 static CURLcode test_lib526(const char *URL)
 {
-  CURLcode result = CURLE_OK;
+  CURLcode res = CURLE_OK;
   CURL *curl[NUM_HANDLES];
   int running;
-  CURLM *multi = NULL;
+  CURLM *m = NULL;
   size_t current = 0;
   size_t i;
 
@@ -67,9 +69,9 @@ static CURLcode test_lib526(const char *URL)
     easy_setopt(curl[i], CURLOPT_VERBOSE, 1L);
   }
 
-  multi_init(multi);
+  multi_init(m);
 
-  multi_add_handle(multi, curl[current]);
+  multi_add_handle(m, curl[current]);
 
   curl_mfprintf(stderr, "Start at URL 0\n");
 
@@ -81,7 +83,7 @@ static CURLcode test_lib526(const char *URL)
     interval.tv_sec = 1;
     interval.tv_usec = 0;
 
-    multi_perform(multi, &running);
+    multi_perform(m, &running);
 
     abort_on_test_timeout();
 
@@ -97,7 +99,7 @@ static CURLcode test_lib526(const char *URL)
         curl_mfprintf(stderr, "Advancing to URL %zu\n", current);
         if(testnum == 532) {
           /* first remove the only handle we use */
-          curl_multi_remove_handle(multi, curl[0]);
+          curl_multi_remove_handle(m, curl[0]);
 
           /* make us reuse the same handle all the time, and try resetting
              the handle first too */
@@ -107,10 +109,10 @@ static CURLcode test_lib526(const char *URL)
           easy_setopt(curl[0], CURLOPT_VERBOSE, 1L);
 
           /* re-add it */
-          multi_add_handle(multi, curl[0]);
+          multi_add_handle(m, curl[0]);
         }
         else {
-          multi_add_handle(multi, curl[current]);
+          multi_add_handle(m, curl[current]);
         }
       }
       else {
@@ -122,7 +124,7 @@ static CURLcode test_lib526(const char *URL)
     FD_ZERO(&wr);
     FD_ZERO(&exc);
 
-    multi_fdset(multi, &rd, &wr, &exc, &maxfd);
+    multi_fdset(m, &rd, &wr, &exc, &maxfd);
 
     /* At this point, maxfd is guaranteed to be greater or equal than -1. */
 
@@ -137,33 +139,34 @@ test_cleanup:
     /* proper cleanup sequence - type PB */
 
     for(i = 0; i < CURL_ARRAYSIZE(curl); i++) {
-      curl_multi_remove_handle(multi, curl[i]);
+      curl_multi_remove_handle(m, curl[i]);
       curl_easy_cleanup(curl[i]);
     }
-    curl_multi_cleanup(multi);
+    curl_multi_cleanup(m);
     curl_global_cleanup();
   }
   else if(testnum == 527) {
     /* Upon non-failure test flow the easy's have already been cleanup'ed. In
        case there is a failure we arrive here with easy's that have not been
        cleanup'ed yet, in this case we have to cleanup them or otherwise these
-       leak, let's use undocumented cleanup sequence - type UB */
+       will be leaked, let's use undocumented cleanup sequence - type UB */
 
-    if(result != CURLE_OK)
+    if(res != CURLE_OK)
       for(i = 0; i < CURL_ARRAYSIZE(curl); i++)
         curl_easy_cleanup(curl[i]);
 
-    curl_multi_cleanup(multi);
+    curl_multi_cleanup(m);
     curl_global_cleanup();
+
   }
   else if(testnum == 532) {
     /* undocumented cleanup sequence - type UB */
 
     for(i = 0; i < CURL_ARRAYSIZE(curl); i++)
       curl_easy_cleanup(curl[i]);
-    curl_multi_cleanup(multi);
+    curl_multi_cleanup(m);
     curl_global_cleanup();
   }
 
-  return result;
+  return res;
 }

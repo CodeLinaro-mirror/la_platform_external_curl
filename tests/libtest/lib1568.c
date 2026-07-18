@@ -23,32 +23,29 @@
  ***************************************************************************/
 #include "first.h"
 
+#include "memdebug.h"
+
 static CURLcode test_lib1568(const char *URL)
 {
-  CURLcode result = TEST_ERR_MAJOR_BAD;
-  CURL *curl;
-  curl_off_t port;
+  CURLcode ret;
+  CURL *hnd;
+  curl_global_init(CURL_GLOBAL_ALL);
 
-  if(curlx_str_number(&libtest_arg2, &port, 0xffff))
-    return result;
+  hnd = curl_easy_init();
+  curl_easy_setopt(hnd, CURLOPT_URL, URL);
+  curl_easy_setopt(hnd, CURLOPT_VERBOSE, 1L);
+  curl_easy_setopt(hnd, CURLOPT_HEADER, 1L);
+  curl_easy_setopt(hnd, CURLOPT_USERPWD, "testuser:testpass");
+  curl_easy_setopt(hnd, CURLOPT_USERAGENT, "lib1568");
+  curl_easy_setopt(hnd, CURLOPT_HTTPAUTH, CURLAUTH_DIGEST);
+  curl_easy_setopt(hnd, CURLOPT_MAXREDIRS, 50L);
+  curl_easy_setopt(hnd, CURLOPT_PORT, strtol(libtest_arg2, NULL, 10));
 
-  if(curl_global_init(CURL_GLOBAL_ALL) != CURLE_OK)
-    return result;
+  ret = curl_easy_perform(hnd);
 
-  curl = curl_easy_init();
-  curl_easy_setopt(curl, CURLOPT_URL, URL);
-  curl_easy_setopt(curl, CURLOPT_VERBOSE, 1L);
-  curl_easy_setopt(curl, CURLOPT_HEADER, 1L);
-  curl_easy_setopt(curl, CURLOPT_USERPWD, "testuser:testpass");
-  curl_easy_setopt(curl, CURLOPT_USERAGENT, "lib1568");
-  curl_easy_setopt(curl, CURLOPT_HTTPAUTH, CURLAUTH_DIGEST);
-  curl_easy_setopt(curl, CURLOPT_MAXREDIRS, 50L);
-  curl_easy_setopt(curl, CURLOPT_PORT, (long)port);
-
-  result = curl_easy_perform(curl);
-
-  curl_easy_cleanup(curl);
+  curl_easy_cleanup(hnd);
+  hnd = NULL;
 
   curl_global_cleanup();
-  return result;
+  return ret;
 }

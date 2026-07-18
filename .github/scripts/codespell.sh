@@ -7,16 +7,14 @@ set -eu
 
 cd "$(dirname "${0}")"/../..
 
-git ls-files -z | xargs -0 -r \
+# shellcheck disable=SC2046
 codespell \
-  --skip '.github/scripts/pyspelling.words' \
+  --skip '.github/scripts/spellcheck.words' \
   --skip '.github/scripts/typos.toml' \
   --skip 'docs/THANKS' \
-  --skip 'projects/OS400/*' \
-  --skip 'projects/vms/*' \
-  --skip 'RELEASE-NOTES' \
+  --skip 'packages/*' \
   --skip 'scripts/wcurl' \
-  --skip 'tests/unit/unit1625.c' \
+  --skip 'winbuild/*' \
   --ignore-regex '.*spellchecker:disable-line' \
-  --ignore-words '.github/scripts/codespell-ignore.words' \
-  --
+  --ignore-words '.github/scripts/codespell-ignore.txt' \
+  $(git ls-files)

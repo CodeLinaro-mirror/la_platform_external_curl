@@ -50,9 +50,6 @@ any way reset between transfers, so if you want subsequent transfers with
 different options, you must change them between the transfers. You can
 optionally reset all options back to internal default with curl_easy_reset(3).
 
-Changing options with curl_easy_setopt(3) while a transfer is still in
-progress may cause undefined and undesired behavior.
-
 The order in which the options are set does not matter.
 
 # STRINGS
@@ -72,7 +69,7 @@ Passing in "creative octets" like newlines where they are not expected might
 trigger unexpected results.
 
 Before version 7.17.0, strings were not copied. Instead the user was forced
-to keep them available until libcurl no longer needed them.
+keep them available until libcurl no longer needed them.
 
 # OPTIONS
 
@@ -543,7 +540,7 @@ Client key password. See CURLOPT_KEYPASSWD(3)
 
 ## CURLOPT_KRBLEVEL
 
-**OBSOLETE**. Kerberos security level. See CURLOPT_KRBLEVEL(3)
+Kerberos security level. See CURLOPT_KRBLEVEL(3)
 
 ## CURLOPT_LOCALPORT
 
@@ -689,10 +686,6 @@ Port number to connect to. See CURLOPT_PORT(3)
 
 Make an HTTP POST. See CURLOPT_POST(3)
 
-## CURLOPT_POSTFIELDS
-
-Send a POST with this data - does not copy it. See CURLOPT_POSTFIELDS(3)
-
 ## CURLOPT_POSTFIELDSIZE
 
 The POST data is this big. See CURLOPT_POSTFIELDSIZE(3)
@@ -711,7 +704,7 @@ How to act on redirects after POST. See CURLOPT_POSTREDIR(3)
 
 ## CURLOPT_PREQUOTE
 
-Commands to run immediately before transfer. See CURLOPT_PREQUOTE(3)
+Commands to run just before transfer. See CURLOPT_PREQUOTE(3)
 
 ## CURLOPT_PREREQDATA
 
@@ -1165,12 +1158,11 @@ Redirect stderr to another stream. See CURLOPT_STDERR(3)
 
 ## CURLOPT_STREAM_DEPENDS
 
-**Deprecated option** This HTTP/2 stream depends on another. See
-CURLOPT_STREAM_DEPENDS(3)
+This HTTP/2 stream depends on another. See CURLOPT_STREAM_DEPENDS(3)
 
 ## CURLOPT_STREAM_DEPENDS_E
 
-**Deprecated option** This HTTP/2 stream depends on another exclusively. See
+This HTTP/2 stream depends on another exclusively. See
 CURLOPT_STREAM_DEPENDS_E(3)
 
 ## CURLOPT_STREAM_WEIGHT
@@ -1360,9 +1352,9 @@ int main(void)
 {
   CURL *curl = curl_easy_init();
   if(curl) {
-    CURLcode result;
+    CURLcode res;
     curl_easy_setopt(curl, CURLOPT_URL, "https://example.com");
-    result = curl_easy_perform(curl);
+    res = curl_easy_perform(curl);
     curl_easy_cleanup(curl);
   }
 }

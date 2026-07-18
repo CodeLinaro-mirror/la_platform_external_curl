@@ -9,13 +9,13 @@ See-also:
   - curl_easy_getinfo (3)
   - curl_easy_setopt (3)
 Protocol:
-  - All
+  - HTTP
 Added-in: 7.55.0
 ---
 
 # NAME
 
-CURLINFO_CONTENT_LENGTH_DOWNLOAD_T - content-length of download
+CURLINFO_CONTENT_LENGTH_DOWNLOAD_T - get content-length of download
 
 # SYNOPSIS
 
@@ -41,18 +41,17 @@ int main(void)
 {
   CURL *curl = curl_easy_init();
   if(curl) {
-    CURLcode result;
+    CURLcode res;
     curl_easy_setopt(curl, CURLOPT_URL, "https://example.com");
 
     /* Perform the request */
-    result = curl_easy_perform(curl);
+    res = curl_easy_perform(curl);
 
-    if(result == CURLE_OK) {
+    if(!res) {
       /* check the size */
       curl_off_t cl;
-      result =
-        curl_easy_getinfo(curl, CURLINFO_CONTENT_LENGTH_DOWNLOAD_T, &cl);
-      if(result == CURLE_OK) {
+      res = curl_easy_getinfo(curl, CURLINFO_CONTENT_LENGTH_DOWNLOAD_T, &cl);
+      if(!res) {
         printf("Download size: %" CURL_FORMAT_CURL_OFF_T "\n", cl);
       }
     }

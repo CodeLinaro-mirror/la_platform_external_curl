@@ -100,7 +100,7 @@ CONFIGURE_ARGS=(
 # Show the commands on the terminal.
 set -x
 
-autoreconf -fi
+./buildconf
 ./configure "${CONFIGURE_ARGS[@]}"
 
 # Apply local changes to the default configure output.

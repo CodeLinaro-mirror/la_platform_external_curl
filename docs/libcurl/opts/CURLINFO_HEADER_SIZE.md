@@ -16,7 +16,7 @@ Added-in: 7.4.1
 
 # NAME
 
-CURLINFO_HEADER_SIZE - size of response headers
+CURLINFO_HEADER_SIZE - get size of retrieved headers
 
 # SYNOPSIS
 
@@ -29,14 +29,10 @@ CURLcode curl_easy_getinfo(CURL *handle, CURLINFO_HEADER_SIZE, long *sizep);
 # DESCRIPTION
 
 Pass a pointer to a long to receive the total size of all the headers
-received, represented in HTTP/1-style header format. Measured in number of
-bytes.
+received. Measured in number of bytes.
 
 The total includes the size of any received headers suppressed by
 CURLOPT_SUPPRESS_CONNECT_HEADERS(3).
-
-The number of bytes transferred over the wire (or to the TLS backend) is
-different when using HTTP/2 or greater.
 
 # %PROTOCOLS%
 
@@ -47,13 +43,13 @@ int main(void)
 {
   CURL *curl = curl_easy_init();
   if(curl) {
-    CURLcode result;
+    CURLcode res;
     curl_easy_setopt(curl, CURLOPT_URL, "https://example.com");
-    result = curl_easy_perform(curl);
-    if(result == CURLE_OK) {
+    res = curl_easy_perform(curl);
+    if(res == CURLE_OK) {
       long size;
-      result = curl_easy_getinfo(curl, CURLINFO_HEADER_SIZE, &size);
-      if(result == CURLE_OK)
+      res = curl_easy_getinfo(curl, CURLINFO_HEADER_SIZE, &size);
+      if(!res)
         printf("Header size: %ld bytes\n", size);
     }
     curl_easy_cleanup(curl);

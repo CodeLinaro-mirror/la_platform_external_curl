@@ -24,6 +24,7 @@
 #include "first.h"
 
 #include "testtrace.h"
+#include "memdebug.h"
 
 #ifndef CURL_DISABLE_WEBSOCKETS
 
@@ -39,27 +40,27 @@ static const char *descr_flags(int flags)
     return "pong";
   if(flags & CURLWS_CLOSE)
     return "close";
-  assert(FALSE);
+  assert(false);
   return "";
 }
 
 static CURLcode send_header(CURL *curl, int flags, size_t size)
 {
-  CURLcode result = CURLE_OK;
+  CURLcode res = CURLE_OK;
   size_t nsent;
 
 retry:
-  result = curl_ws_send(curl, NULL, 0, &nsent, (curl_off_t)size,
-                        flags | CURLWS_OFFSET);
-  if(result == CURLE_AGAIN) {
+  res = curl_ws_send(curl, NULL, 0, &nsent, (curl_off_t)size,
+                     flags | CURLWS_OFFSET);
+  if(res == CURLE_AGAIN) {
     assert(nsent == 0);
     goto retry;
   }
-  if(result) {
+  if(res) {
     curl_mfprintf(stderr, "%s:%d curl_ws_send() failed with code %d (%s)\n",
-                  __FILE__, __LINE__, (int)result, curl_easy_strerror(result));
+                  __FILE__, __LINE__, res, curl_easy_strerror(res));
     assert(nsent == 0);
-    return result;
+    return res;
   }
 
   assert(nsent == 0);
@@ -70,7 +71,7 @@ retry:
 static CURLcode recv_header(CURL *curl, int *flags, curl_off_t *offset,
                             curl_off_t *bytesleft)
 {
-  CURLcode result = CURLE_OK;
+  CURLcode res = CURLE_OK;
   size_t nread;
   const struct curl_ws_frame *meta;
 
@@ -79,20 +80,20 @@ static CURLcode recv_header(CURL *curl, int *flags, curl_off_t *offset,
   *bytesleft = 0;
 
 retry:
-  result = curl_ws_recv(curl, NULL, 0, &nread, &meta);
-  if(result == CURLE_AGAIN) {
+  res = curl_ws_recv(curl, NULL, 0, &nread, &meta);
+  if(res == CURLE_AGAIN) {
     assert(nread == 0);
     goto retry;
   }
-  if(result) {
+  if(res) {
     curl_mfprintf(stderr, "%s:%d curl_ws_recv() failed with code %d (%s)\n",
-                  __FILE__, __LINE__, (int)result, curl_easy_strerror(result));
+                  __FILE__, __LINE__, res, curl_easy_strerror(res));
     assert(nread == 0);
-    return result;
+    return res;
   }
 
   assert(nread == 0);
-  assert(meta);
+  assert(meta != NULL);
   assert(meta->flags);
   assert(meta->offset == 0);
 
@@ -106,9 +107,9 @@ retry:
   if(meta->bytesleft > 0)
     curl_mfprintf(stdout, " ");
 
-  result = send_header(curl, meta->flags, (size_t)meta->bytesleft);
-  if(result)
-    return result;
+  res = send_header(curl, meta->flags, (size_t)meta->bytesleft);
+  if(res)
+    return res;
 
   return CURLE_OK;
 }
@@ -116,21 +117,21 @@ retry:
 static CURLcode send_chunk(CURL *curl, int flags, const char *buffer,
                            size_t size, size_t *offset)
 {
-  CURLcode result = CURLE_OK;
+  CURLcode res = CURLE_OK;
   size_t nsent;
 
 retry:
-  result = curl_ws_send(curl, buffer + *offset, size - *offset, &nsent,
-                        0, flags);
-  if(result == CURLE_AGAIN) {
+    res = curl_ws_send(curl, buffer + *offset, size - *offset, &nsent, 0,
+                       flags);
+  if(res == CURLE_AGAIN) {
     assert(nsent == 0);
     goto retry;
   }
-  if(result) {
+  if(res) {
     curl_mfprintf(stderr, "%s:%d curl_ws_send() failed with code %d (%s)\n",
-                  __FILE__, __LINE__, (int)result, curl_easy_strerror(result));
+                  __FILE__, __LINE__, res, curl_easy_strerror(res));
     assert(nsent == 0);
-    return result;
+    return res;
   }
 
   assert(nsent <= size - *offset);
@@ -143,27 +144,27 @@ retry:
 static CURLcode recv_chunk(CURL *curl, int flags, curl_off_t *offset,
                            curl_off_t *bytesleft)
 {
-  CURLcode result = CURLE_OK;
+  CURLcode res = CURLE_OK;
   char buffer[256];
   size_t nread;
   const struct curl_ws_frame *meta;
   size_t sendoffset = 0;
 
 retry:
-  result = curl_ws_recv(curl, buffer, sizeof(buffer), &nread, &meta);
-  if(result == CURLE_AGAIN) {
+  res = curl_ws_recv(curl, buffer, sizeof(buffer), &nread, &meta);
+  if(res == CURLE_AGAIN) {
     assert(nread == 0);
     goto retry;
   }
-  if(result) {
+  if(res) {
     curl_mfprintf(stderr, "%s:%d curl_ws_recv() failed with code %d (%s)\n",
-                  __FILE__, __LINE__, (int)result, curl_easy_strerror(result));
+                  __FILE__, __LINE__, res, curl_easy_strerror(res));
     assert(nread == 0);
-    return result;
+    return res;
   }
 
   assert(nread <= sizeof(buffer));
-  assert(meta);
+  assert(meta != NULL);
   assert(meta->flags == flags);
   assert(meta->offset == *offset);
   assert(meta->bytesleft == (*bytesleft - (curl_off_t)nread));
@@ -174,9 +175,9 @@ retry:
   fwrite(buffer, 1, nread, stdout);
 
   while(sendoffset < nread) {
-    result = send_chunk(curl, flags, buffer, nread, &sendoffset);
-    if(result)
-      return result;
+    res = send_chunk(curl, flags, buffer, nread, &sendoffset);
+    if(res)
+      return res;
   }
 
   return CURLE_OK;
@@ -184,35 +185,35 @@ retry:
 
 static CURLcode recv_frame(CURL *curl, bool *stop)
 {
-  CURLcode result = CURLE_OK;
+  CURLcode res = CURLE_OK;
   int flags = 0;
   curl_off_t offset = 0;
   curl_off_t bytesleft = 0;
 
-  result = recv_header(curl, &flags, &offset, &bytesleft);
-  if(result)
-    return result;
+  res = recv_header(curl, &flags, &offset, &bytesleft);
+  if(res)
+    return res;
 
   while(bytesleft > 0) {
-    result = recv_chunk(curl, flags, &offset, &bytesleft);
-    if(result)
-      return result;
+    res = recv_chunk(curl, flags, &offset, &bytesleft);
+    if(res)
+      return res;
   }
 
   if(flags & CURLWS_CLOSE)
-    *stop = TRUE;
+    *stop = true;
 
   curl_mfprintf(stdout, "\n");
 
-  return result;
+  return res;
 }
 #endif
 
 static CURLcode test_lib2700(const char *URL)
 {
 #ifndef CURL_DISABLE_WEBSOCKETS
-  CURLcode result = CURLE_OK;
-  bool stop = FALSE;
+  CURLcode res = CURLE_OK;
+  bool stop = false;
   CURL *curl;
 
   global_init(CURL_GLOBAL_ALL);
@@ -230,27 +231,25 @@ static CURLcode test_lib2700(const char *URL)
   if(testnum != 2708)
     easy_setopt(curl, CURLOPT_WS_OPTIONS, CURLWS_NOAUTOPONG);
 
-  result = curl_easy_perform(curl);
-  if(result) {
+  res = curl_easy_perform(curl);
+  if(res) {
     curl_mfprintf(stderr,
                   "%s:%d curl_easy_perform() failed with code %d (%s)\n",
-                  __FILE__, __LINE__, (int)result, curl_easy_strerror(result));
+                  __FILE__, __LINE__, res, curl_easy_strerror(res));
     goto test_cleanup;
   }
 
   while(!stop) {
-    result = recv_frame(curl, &stop);
-    if(result)
+    res = recv_frame(curl, &stop);
+    if(res)
       goto test_cleanup;
   }
 
 test_cleanup:
   curl_easy_cleanup(curl);
   curl_global_cleanup();
-  return result;
+  return res;
 #else
-  (void)URL;
-  curl_mfprintf(stderr, "Missing support\n");
-  return CURLE_UNSUPPORTED_PROTOCOL;
+  NO_SUPPORT_BUILT_IN
 #endif
 }

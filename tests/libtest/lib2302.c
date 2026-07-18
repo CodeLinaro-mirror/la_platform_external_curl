@@ -26,7 +26,7 @@
 #ifndef CURL_DISABLE_WEBSOCKETS
 
 struct ws_data {
-  CURL *curl;
+  CURL *easy;
   char *buf;
   size_t blen;
   size_t nwrites;
@@ -48,7 +48,7 @@ static void flush_data(struct ws_data *wd)
 
   curl_mprintf("\n");
   if(wd->has_meta)
-    curl_mprintf("RECFLAGS: %x\n", (unsigned int)wd->meta_flags);
+    curl_mprintf("RECFLAGS: %x\n", wd->meta_flags);
   else
     curl_mfprintf(stderr, "RECFLAGS: NULL\n");
   wd->blen = 0;
@@ -63,7 +63,7 @@ static size_t add_data(struct ws_data *wd, const char *buf, size_t blen,
      (meta && meta->flags != wd->meta_flags)) {
     if(wd->nwrites > 0)
       flush_data(wd);
-    wd->has_meta = !!meta;
+    wd->has_meta = (meta != NULL);
     wd->meta_flags = meta ? meta->flags : 0;
   }
 
@@ -83,7 +83,7 @@ static size_t t2302_write_cb(char *buffer, size_t size, size_t nitems, void *p)
   const struct curl_ws_frame *meta;
   (void)size;
 
-  meta = curl_ws_meta(ws_data->curl);
+  meta = curl_ws_meta(ws_data->easy);
   incoming = add_data(ws_data, buffer, incoming, meta);
 
   if(nitems != incoming)
@@ -96,17 +96,17 @@ static CURLcode test_lib2302(const char *URL)
 {
 #ifndef CURL_DISABLE_WEBSOCKETS
   CURL *curl;
-  CURLcode result = CURLE_OK;
+  CURLcode res = CURLE_OK;
   struct ws_data ws_data;
 
   global_init(CURL_GLOBAL_ALL);
 
   memset(&ws_data, 0, sizeof(ws_data));
-  ws_data.buf = curlx_calloc(LIB2302_BUFSIZE, 1);
+  ws_data.buf = (char *)calloc(LIB2302_BUFSIZE, 1);
   if(ws_data.buf) {
     curl = curl_easy_init();
     if(curl) {
-      ws_data.curl = curl;
+      ws_data.easy = curl;
 
       curl_easy_setopt(curl, CURLOPT_URL, URL);
       /* use the callback style */
@@ -114,19 +114,17 @@ static CURLcode test_lib2302(const char *URL)
       curl_easy_setopt(curl, CURLOPT_VERBOSE, 1L);
       curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, t2302_write_cb);
       curl_easy_setopt(curl, CURLOPT_WRITEDATA, &ws_data);
-      result = curl_easy_perform(curl);
-      curl_mfprintf(stderr, "curl_easy_perform() returned %d\n", (int)result);
+      res = curl_easy_perform(curl);
+      curl_mfprintf(stderr, "curl_easy_perform() returned %d\n", res);
       /* always cleanup */
       curl_easy_cleanup(curl);
       flush_data(&ws_data);
     }
-    curlx_free(ws_data.buf);
+    free(ws_data.buf);
   }
   curl_global_cleanup();
-  return result;
+  return res;
 #else
-  (void)URL;
-  curl_mfprintf(stderr, "Missing support\n");
-  return CURLE_UNSUPPORTED_PROTOCOL;
+  NO_SUPPORT_BUILT_IN
 #endif
 }

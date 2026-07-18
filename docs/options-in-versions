@@ -111,7 +111,6 @@
 --keepalive-time                     7.18.0
 --key                                7.9.3
 --key-type                           7.9.3
---knownhosts                         8.17.0
 --krb                                7.3
 --libcurl                            7.16.1
 --limit-rate                         7.10
@@ -177,7 +176,6 @@
 --proxy-digest                       7.12.0
 --proxy-header                       7.37.0
 --proxy-http2                        8.1.0
---proxy-http3                        8.21.0
 --proxy-insecure                     7.52.0
 --proxy-key                          7.52.0
 --proxy-key-type                     7.52.0

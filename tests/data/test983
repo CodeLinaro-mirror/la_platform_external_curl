@@ -1,4 +1,3 @@
-<?xml version="1.0" encoding="US-ASCII"?>
 <testcase>
 <info>
 <keywords>
@@ -7,6 +6,7 @@ STARTTLS
 </keywords>
 </info>
 
+#
 # Server-side
 <reply>
 <servercmd>
@@ -45,7 +45,7 @@ works
 <errorcode>
 8
 </errorcode>
-<protocol crlf="yes">
+<protocol>
 AUTH SSL
 </protocol>
 </verify>

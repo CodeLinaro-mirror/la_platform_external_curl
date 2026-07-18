@@ -23,6 +23,9 @@
  ***************************************************************************/
 #include "first.h"
 
+#include "testutil.h"
+#include "memdebug.h"
+
 #define THREADS 2
 
 /* struct containing data of a thread */
@@ -33,43 +36,38 @@ struct t506_Tdata {
 
 struct t506_userdata {
   const char *text;
-  int share_counter;
-  int dns_counter;
-  int cookie_counter;
+  int counter;
 };
 
 static int locks[3];
 
 /* lock callback */
-static void t506_test_lock(CURL *curl, curl_lock_data data,
+static void t506_test_lock(CURL *handle, curl_lock_data data,
                            curl_lock_access laccess, void *useptr)
 {
   const char *what;
   struct t506_userdata *user = (struct t506_userdata *)useptr;
-  int locknum, *pcounter;
+  int locknum;
 
-  (void)curl;
+  (void)handle;
   (void)laccess;
 
   switch(data) {
-  case CURL_LOCK_DATA_SHARE:
-    what = "share";
-    locknum = 0;
-    pcounter = &user->share_counter;
-    break;
-  case CURL_LOCK_DATA_DNS:
-    what = "dns";
-    locknum = 1;
-    pcounter = &user->dns_counter;
-    break;
-  case CURL_LOCK_DATA_COOKIE:
-    what = "cookie";
-    locknum = 2;
-    pcounter = &user->cookie_counter;
-    break;
-  default:
-    curl_mfprintf(stderr, "lock: no such data: %d\n", (int)data);
-    return;
+    case CURL_LOCK_DATA_SHARE:
+      what = "share";
+      locknum = 0;
+      break;
+    case CURL_LOCK_DATA_DNS:
+      what = "dns";
+      locknum = 1;
+      break;
+    case CURL_LOCK_DATA_COOKIE:
+      what = "cookie";
+      locknum = 2;
+      break;
+    default:
+      curl_mfprintf(stderr, "lock: no such data: %d\n", data);
+      return;
   }
 
   /* detect locking of locked locks */
@@ -79,36 +77,33 @@ static void t506_test_lock(CURL *curl, curl_lock_data data,
   }
   locks[locknum]++;
 
-  curl_mprintf("lock:   %-6s [%s]: %d\n", what, user->text, *pcounter);
-  (*pcounter)++;
+  curl_mprintf("lock:   %-6s [%s]: %d\n", what, user->text, user->counter);
+  user->counter++;
 }
 
 /* unlock callback */
-static void t506_test_unlock(CURL *curl, curl_lock_data data, void *useptr)
+static void t506_test_unlock(CURL *handle, curl_lock_data data, void *useptr)
 {
   const char *what;
   struct t506_userdata *user = (struct t506_userdata *)useptr;
-  int locknum, *pcounter;
-  (void)curl;
+  int locknum;
+  (void)handle;
   switch(data) {
-  case CURL_LOCK_DATA_SHARE:
-    what = "share";
-    locknum = 0;
-    pcounter = &user->share_counter;
-    break;
-  case CURL_LOCK_DATA_DNS:
-    what = "dns";
-    locknum = 1;
-    pcounter = &user->dns_counter;
-    break;
-  case CURL_LOCK_DATA_COOKIE:
-    what = "cookie";
-    pcounter = &user->cookie_counter;
-    locknum = 2;
-    break;
-  default:
-    curl_mfprintf(stderr, "unlock: no such data: %d\n", (int)data);
-    return;
+    case CURL_LOCK_DATA_SHARE:
+      what = "share";
+      locknum = 0;
+      break;
+    case CURL_LOCK_DATA_DNS:
+      what = "dns";
+      locknum = 1;
+      break;
+    case CURL_LOCK_DATA_COOKIE:
+      what = "cookie";
+      locknum = 2;
+      break;
+    default:
+      curl_mfprintf(stderr, "unlock: no such data: %d\n", data);
+      return;
   }
 
   /* detect unlocking of unlocked locks */
@@ -118,8 +113,8 @@ static void t506_test_unlock(CURL *curl, curl_lock_data data, void *useptr)
   }
   locks[locknum]--;
 
-  curl_mprintf("unlock: %-6s [%s]: %d\n", what, user->text, *pcounter);
-  (*pcounter)++;
+  curl_mprintf("unlock: %-6s [%s]: %d\n", what, user->text, user->counter);
+  user->counter++;
 }
 
 /* build host entry */
@@ -132,9 +127,9 @@ static struct curl_slist *sethost(struct curl_slist *headers)
 /* the dummy thread function */
 static void *t506_test_fire(void *ptr)
 {
-  CURLcode result;
+  CURLcode code;
   struct curl_slist *headers;
-  struct t506_Tdata *tdata = (struct t506_Tdata *)ptr;
+  struct t506_Tdata *tdata = (struct t506_Tdata*)ptr;
   CURL *curl;
 
   curl = curl_easy_init();
@@ -144,19 +139,19 @@ static void *t506_test_fire(void *ptr)
   }
 
   headers = sethost(NULL);
-  curl_easy_setopt(curl, CURLOPT_VERBOSE, 1L);
+  curl_easy_setopt(curl, CURLOPT_VERBOSE,    1L);
   curl_easy_setopt(curl, CURLOPT_HTTPHEADER, headers);
-  curl_easy_setopt(curl, CURLOPT_URL, tdata->url);
+  curl_easy_setopt(curl, CURLOPT_URL,        tdata->url);
   curl_easy_setopt(curl, CURLOPT_COOKIEFILE, "");
   curl_mprintf("CURLOPT_SHARE\n");
   curl_easy_setopt(curl, CURLOPT_SHARE, tdata->share);
 
   curl_mprintf("PERFORM\n");
-  result = curl_easy_perform(curl);
-  if(result) {
+  code = curl_easy_perform(curl);
+  if(code) {
     int i = 0;
-    curl_mfprintf(stderr, "perform URL '%s' repeat %d failed, curlcode %d\n",
-                  tdata->url, i, (int)result);
+    curl_mfprintf(stderr, "perform url '%s' repeat %d failed, curlcode %d\n",
+                  tdata->url, i, code);
   }
 
   curl_mprintf("CLEANUP\n");
@@ -169,7 +164,7 @@ static void *t506_test_fire(void *ptr)
 /* test function */
 static CURLcode test_lib506(const char *URL)
 {
-  CURLcode result;
+  CURLcode res;
   CURLSHcode scode = CURLSHE_OK;
   CURLcode code = CURLE_OK;
   char *url = NULL;
@@ -184,8 +179,8 @@ static CURLcode test_lib506(const char *URL)
 
   const char *jar = libtest_arg2;
 
-  memset(&user, 0, sizeof(user));
   user.text = "Pigs in space";
+  user.counter = 0;
 
   curl_mprintf("GLOBAL_INIT\n");
   if(curl_global_init(CURL_GLOBAL_ALL) != CURLE_OK) {
@@ -239,37 +234,39 @@ static CURLcode test_lib506(const char *URL)
     return TEST_ERR_MAJOR_BAD;
   }
   curl_mprintf("CURLOPT_SHARE\n");
-  easy_setopt(curl, CURLOPT_SHARE, share);
+  test_setopt(curl, CURLOPT_SHARE,      share);
   curl_mprintf("CURLOPT_COOKIELIST injected_and_clobbered\n");
-  easy_setopt(curl, CURLOPT_COOKIELIST,
-              "Set-Cookie: injected_and_clobbered=yes; "
-              "domain=host.foo.com; expires=Sat Feb 2 11:56:27 GMT 2030");
+  test_setopt(curl, CURLOPT_COOKIELIST,
+               "Set-Cookie: injected_and_clobbered=yes; "
+               "domain=host.foo.com; expires=Sat Feb 2 11:56:27 GMT 2030");
   curl_mprintf("CURLOPT_COOKIELIST ALL\n");
-  easy_setopt(curl, CURLOPT_COOKIELIST, "ALL");
+  test_setopt(curl, CURLOPT_COOKIELIST, "ALL");
   curl_mprintf("CURLOPT_COOKIELIST session\n");
-  easy_setopt(curl, CURLOPT_COOKIELIST, "Set-Cookie: session=elephants");
+  test_setopt(curl, CURLOPT_COOKIELIST, "Set-Cookie: session=elephants");
   curl_mprintf("CURLOPT_COOKIELIST injected\n");
-  easy_setopt(curl, CURLOPT_COOKIELIST,
-              "Set-Cookie: injected=yes; domain=host.foo.com; "
-              "expires=Sat Feb 2 11:56:27 GMT 2030");
+  test_setopt(curl, CURLOPT_COOKIELIST,
+               "Set-Cookie: injected=yes; domain=host.foo.com; "
+               "expires=Sat Feb 2 11:56:27 GMT 2030");
   curl_mprintf("CURLOPT_COOKIELIST SESS\n");
-  easy_setopt(curl, CURLOPT_COOKIELIST, "SESS");
+  test_setopt(curl, CURLOPT_COOKIELIST, "SESS");
   curl_mprintf("CLEANUP\n");
   curl_easy_cleanup(curl);
+
 
   /* start treads */
   for(i = 1; i <= THREADS; i++) {
 
     /* set thread data */
-    tdata.url = tutil_suburl(URL, i); /* must be curl_free()d */
+    tdata.url   = tutil_suburl(URL, i); /* must be curl_free()d */
     tdata.share = share;
 
     /* simulate thread, direct call of "thread" function */
-    curl_mprintf("*** run %d\n", i);
+    curl_mprintf("*** run %d\n",i);
     t506_test_fire(&tdata);
 
     curl_free(tdata.url);
   }
+
 
   /* fetch another one and save cookies */
   curl_mprintf("*** run %d\n", i);
@@ -283,14 +280,14 @@ static CURLcode test_lib506(const char *URL)
 
   url = tutil_suburl(URL, i);
   headers = sethost(NULL);
-  easy_setopt(curl, CURLOPT_HTTPHEADER, headers);
-  easy_setopt(curl, CURLOPT_URL, url);
+  test_setopt(curl, CURLOPT_HTTPHEADER, headers);
+  test_setopt(curl, CURLOPT_URL,        url);
   curl_mprintf("CURLOPT_SHARE\n");
-  easy_setopt(curl, CURLOPT_SHARE, share);
+  test_setopt(curl, CURLOPT_SHARE,      share);
   curl_mprintf("CURLOPT_COOKIEJAR\n");
-  easy_setopt(curl, CURLOPT_COOKIEJAR, jar);
+  test_setopt(curl, CURLOPT_COOKIEJAR,  jar);
   curl_mprintf("CURLOPT_COOKIELIST FLUSH\n");
-  easy_setopt(curl, CURLOPT_COOKIELIST, "FLUSH");
+  test_setopt(curl, CURLOPT_COOKIELIST, "FLUSH");
 
   curl_mprintf("PERFORM\n");
   curl_easy_perform(curl);
@@ -310,29 +307,29 @@ static CURLcode test_lib506(const char *URL)
   }
   url = tutil_suburl(URL, i);
   headers = sethost(NULL);
-  easy_setopt(curl, CURLOPT_HTTPHEADER, headers);
-  easy_setopt(curl, CURLOPT_URL, url);
+  test_setopt(curl, CURLOPT_HTTPHEADER, headers);
+  test_setopt(curl, CURLOPT_URL,        url);
   curl_mprintf("CURLOPT_SHARE\n");
-  easy_setopt(curl, CURLOPT_SHARE, share);
+  test_setopt(curl, CURLOPT_SHARE,      share);
   curl_mprintf("CURLOPT_COOKIELIST ALL\n");
-  easy_setopt(curl, CURLOPT_COOKIELIST, "ALL");
+  test_setopt(curl, CURLOPT_COOKIELIST, "ALL");
   curl_mprintf("CURLOPT_COOKIEJAR\n");
-  easy_setopt(curl, CURLOPT_COOKIEFILE, jar);
+  test_setopt(curl, CURLOPT_COOKIEFILE, jar);
   curl_mprintf("CURLOPT_COOKIELIST RELOAD\n");
-  easy_setopt(curl, CURLOPT_COOKIELIST, "RELOAD");
+  test_setopt(curl, CURLOPT_COOKIELIST, "RELOAD");
 
-  result = CURLE_OK;
+  res = CURLE_OK;
 
   code = curl_easy_getinfo(curl, CURLINFO_COOKIELIST, &cookies);
   if(code != CURLE_OK) {
     curl_mfprintf(stderr, "curl_easy_getinfo() failed\n");
-    result = TEST_ERR_MAJOR_BAD;
+    res = TEST_ERR_MAJOR_BAD;
     goto test_cleanup;
   }
   curl_mprintf("loaded cookies:\n");
   if(!cookies) {
     curl_mfprintf(stderr, "  reloading cookies from '%s' failed\n", jar);
-    result = TEST_ERR_MAJOR_BAD;
+    res = TEST_ERR_MAJOR_BAD;
     goto test_cleanup;
   }
   curl_mprintf("-----------------\n");
@@ -367,11 +364,10 @@ test_cleanup:
   curl_mprintf("SHARE_CLEANUP\n");
   scode = curl_share_cleanup(share);
   if(scode != CURLSHE_OK)
-    curl_mfprintf(stderr, "curl_share_cleanup failed, code errno %d\n",
-                  (int)scode);
+    curl_mfprintf(stderr, "curl_share_cleanup failed, code errno %d\n", scode);
 
   curl_mprintf("GLOBAL_CLEANUP\n");
   curl_global_cleanup();
 
-  return result;
+  return res;
 }

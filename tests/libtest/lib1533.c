@@ -31,8 +31,10 @@
 
 #include "first.h"
 
+#include "memdebug.h"
+
 struct cb_data {
-  CURL *curl;
+  CURL *easy_handle;
   int response_received;
   int paused;
   size_t remaining_bytes;
@@ -40,7 +42,7 @@ struct cb_data {
 
 static void reset_data(struct cb_data *data, CURL *curl)
 {
-  data->curl = curl;
+  data->easy_handle = curl;
   data->response_received = 0;
   data->paused = 0;
   data->remaining_bytes = 3;
@@ -83,7 +85,7 @@ static size_t t1533_write_cb(char *ptr, size_t size, size_t nmemb, void *userp)
   if(data->paused) {
     /* continue to send request body data */
     data->paused = 0;
-    curl_easy_pause(data->curl, CURLPAUSE_CONT);
+    curl_easy_pause(data->easy_handle, CURLPAUSE_CONT);
   }
 
   return totalsize;
@@ -93,17 +95,17 @@ static CURLcode perform_and_check_connections(CURL *curl,
                                               const char *description,
                                               long expected_connections)
 {
-  CURLcode result;
+  CURLcode res;
   long connections = 0;
 
-  result = curl_easy_perform(curl);
-  if(result != CURLE_OK) {
-    curl_mfprintf(stderr, "curl_easy_perform() failed with %d\n", (int)result);
+  res = curl_easy_perform(curl);
+  if(res != CURLE_OK) {
+    curl_mfprintf(stderr, "curl_easy_perform() failed with %d\n", res);
     return TEST_ERR_MAJOR_BAD;
   }
 
-  result = curl_easy_getinfo(curl, CURLINFO_NUM_CONNECTS, &connections);
-  if(result != CURLE_OK) {
+  res = curl_easy_getinfo(curl, CURLINFO_NUM_CONNECTS, &connections);
+  if(res != CURLE_OK) {
     curl_mfprintf(stderr, "curl_easy_getinfo() failed\n");
     return TEST_ERR_MAJOR_BAD;
   }
@@ -119,11 +121,13 @@ static CURLcode perform_and_check_connections(CURL *curl,
   return TEST_ERR_SUCCESS;
 }
 
+
 static CURLcode test_lib1533(const char *URL)
 {
   struct cb_data data;
   CURL *curl = NULL;
-  CURLcode result = TEST_ERR_FAILURE;
+  CURLcode res = TEST_ERR_FAILURE;
+  CURLcode result;
 
   if(curl_global_init(CURL_GLOBAL_ALL) != CURLE_OK) {
     curl_mfprintf(stderr, "curl_global_init() failed\n");
@@ -139,21 +143,20 @@ static CURLcode test_lib1533(const char *URL)
 
   reset_data(&data, curl);
 
-  easy_setopt(curl, CURLOPT_URL, URL);
-  easy_setopt(curl, CURLOPT_POST, 1L);
-  easy_setopt(curl, CURLOPT_POSTFIELDSIZE_LARGE,
+  test_setopt(curl, CURLOPT_URL, URL);
+  test_setopt(curl, CURLOPT_POST, 1L);
+  test_setopt(curl, CURLOPT_POSTFIELDSIZE_LARGE,
               (curl_off_t)data.remaining_bytes);
-  easy_setopt(curl, CURLOPT_VERBOSE, 1L);
-  easy_setopt(curl, CURLOPT_READFUNCTION, t1533_read_cb);
-  easy_setopt(curl, CURLOPT_READDATA, &data);
-  easy_setopt(curl, CURLOPT_WRITEFUNCTION, t1533_write_cb);
-  easy_setopt(curl, CURLOPT_WRITEDATA, &data);
+  test_setopt(curl, CURLOPT_VERBOSE, 1L);
+  test_setopt(curl, CURLOPT_READFUNCTION, t1533_read_cb);
+  test_setopt(curl, CURLOPT_READDATA, &data);
+  test_setopt(curl, CURLOPT_WRITEFUNCTION, t1533_write_cb);
+  test_setopt(curl, CURLOPT_WRITEDATA, &data);
 
-  result =
-    perform_and_check_connections(curl,
-                                  "First request without "
-                                  "CURLOPT_KEEP_SENDING_ON_ERROR", 1);
+  result = perform_and_check_connections(curl,
+    "First request without CURLOPT_KEEP_SENDING_ON_ERROR", 1);
   if(result != TEST_ERR_SUCCESS) {
+    res = result;
     goto test_cleanup;
   }
 
@@ -162,16 +165,18 @@ static CURLcode test_lib1533(const char *URL)
   result = perform_and_check_connections(curl,
     "Second request without CURLOPT_KEEP_SENDING_ON_ERROR", 1);
   if(result != TEST_ERR_SUCCESS) {
+    res = result;
     goto test_cleanup;
   }
 
-  easy_setopt(curl, CURLOPT_KEEP_SENDING_ON_ERROR, 1L);
+  test_setopt(curl, CURLOPT_KEEP_SENDING_ON_ERROR, 1L);
 
   reset_data(&data, curl);
 
   result = perform_and_check_connections(curl,
     "First request with CURLOPT_KEEP_SENDING_ON_ERROR", 1);
   if(result != TEST_ERR_SUCCESS) {
+    res = result;
     goto test_cleanup;
   }
 
@@ -180,14 +185,17 @@ static CURLcode test_lib1533(const char *URL)
   result = perform_and_check_connections(curl,
     "Second request with CURLOPT_KEEP_SENDING_ON_ERROR", 0);
   if(result != TEST_ERR_SUCCESS) {
+    res = result;
     goto test_cleanup;
   }
 
-  result = TEST_ERR_SUCCESS;
+  res = TEST_ERR_SUCCESS;
 
 test_cleanup:
+
   curl_easy_cleanup(curl);
+
   curl_global_cleanup();
 
-  return result;
+  return res;
 }

@@ -125,7 +125,6 @@ cc_binary {
         "lib/curlx/base64.c",
         "lib/curl_get_line.c",
         "lib/curlx/dynbuf.c",
-        "src/toolx/*.c",
         "src/*.c",
     ],
 

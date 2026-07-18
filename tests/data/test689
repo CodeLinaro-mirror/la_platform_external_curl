@@ -1,5 +1,6 @@
-<?xml version="1.0" encoding="US-ASCII"?>
 <testcase>
+
+#Informational
 <info>
 <keywords>
 RTSP
@@ -10,9 +11,9 @@ OPTIONS
 # Server-side
 <reply>
 <data>
-RTSP/1.0 786%repeat[10 x  ]%
+RTSP/1.0 786          
 
-RTSP/%repeat[10 x  ]%
+RTSP/          
 </data>
 <datacheck>
 </datacheck>
@@ -36,7 +37,7 @@ rtsp://%HOSTIP:%RTSPPORT/%TESTNUMBER
 </client>
 
 <verify>
-<protocol crlf="headers">
+<protocol>
 OPTIONS rtsp://%HOSTIP:%RTSPPORT/%TESTNUMBER RTSP/1.0
 CSeq: 1
 User-Agent: test567

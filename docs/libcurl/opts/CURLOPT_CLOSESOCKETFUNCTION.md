@@ -73,15 +73,13 @@ int main(void)
 {
   struct priv myown;
   CURL *curl = curl_easy_init();
-  if(curl) {
-    CURLcode result;
-    /* call this function to close sockets */
-    curl_easy_setopt(curl, CURLOPT_CLOSESOCKETFUNCTION, closesocket);
-    curl_easy_setopt(curl, CURLOPT_CLOSESOCKETDATA, &myown);
 
-    result = curl_easy_perform(curl);
-    curl_easy_cleanup(curl);
-  }
+  /* call this function to close sockets */
+  curl_easy_setopt(curl, CURLOPT_CLOSESOCKETFUNCTION, closesocket);
+  curl_easy_setopt(curl, CURLOPT_CLOSESOCKETDATA, &myown);
+
+  curl_easy_perform(curl);
+  curl_easy_cleanup(curl);
 }
 ~~~
 

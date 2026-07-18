@@ -25,20 +25,15 @@
 ###########################################################################
 # ruff: noqa: F401, E402
 import pytest
-
 pytest.register_assert_rewrite("testenv.env", "testenv.curl", "testenv.caddy",
                                "testenv.httpd", "testenv.nghttpx")
 
-# This import must be first to avoid circular imports
-from .curl import CurlClient, ExecResult, RunProfile  # noqa: I001
-
-from .caddy import Caddy
-from .certs import Credentials, TestCA
-from .client import LocalClient
-from .dante import Dante
-from .dnsd import Dnsd
 from .env import Env
+from .certs import TestCA, Credentials
+from .caddy import Caddy
 from .httpd import Httpd
-from .nghttpx import Nghttpx, NghttpxFwd, NghttpxQuic
-from .sshd import Sshd
+from .curl import CurlClient, ExecResult, RunProfile
+from .client import LocalClient
+from .nghttpx import Nghttpx, NghttpxQuic, NghttpxFwd
 from .vsftpd import VsFTPD
+from .dante import Dante

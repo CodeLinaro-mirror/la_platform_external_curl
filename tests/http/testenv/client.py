@@ -29,10 +29,11 @@ import os
 import shutil
 import subprocess
 from datetime import datetime
-from typing import Dict, Optional
+from typing import Optional, Dict
 
 from . import ExecResult
 from .env import Env
+
 
 log = logging.getLogger(__name__)
 
@@ -70,15 +71,15 @@ class LocalClient:
 
     def _rmf(self, path):
         if os.path.exists(path):
-            os.remove(path)
+            return os.remove(path)
 
     def _rmrf(self, path):
         if os.path.exists(path):
-            shutil.rmtree(path)
+            return shutil.rmtree(path)
 
     def _mkpath(self, path):
         if not os.path.exists(path):
-            os.makedirs(path)
+            return os.makedirs(path)
 
     def run(self, args):
         self._rmf(self._stdoutfile)
@@ -104,9 +105,8 @@ class LocalClient:
             log.warning(f'Timeout after {self._timeout}s: {args}')
             exitcode = -1
             exception = 'TimeoutExpired'
-        with open(self._stdoutfile) as fout, open(self._stderrfile) as ferr:
-            coutput = fout.readlines()
-            cerrput = ferr.readlines()
+        coutput = open(self._stdoutfile).readlines()
+        cerrput = open(self._stderrfile).readlines()
         return ExecResult(args=myargs, exit_code=exitcode, exception=exception,
                           stdout=coutput, stderr=cerrput,
                           duration=datetime.now() - start)
@@ -114,10 +114,8 @@ class LocalClient:
     def dump_logs(self):
         lines = []
         lines.append('>>--stdout ----------------------------------------------\n')
-        with open(self._stdoutfile) as fd:
-            lines.extend(fd.readlines())
+        lines.extend(open(self._stdoutfile).readlines())
         lines.append('>>--stderr ----------------------------------------------\n')
-        with open(self._stderrfile) as fd:
-            lines.extend(fd.readlines())
+        lines.extend(open(self._stderrfile).readlines())
         lines.append('<<-------------------------------------------------------\n')
         return ''.join(lines)

@@ -23,44 +23,46 @@
  ***************************************************************************/
 #include "first.h"
 
+#include "memdebug.h"
+
 static CURLcode test_lib1939(const char *URL)
 {
   CURLM *multi;
-  CURL *curl;
+  CURL *easy;
   int running_handles;
 
   curl_global_init(CURL_GLOBAL_DEFAULT);
 
   multi = curl_multi_init();
   if(multi) {
-    curl = curl_easy_init();
-    if(curl) {
-      CURLcode result;
-      CURLMcode mresult;
+    easy = curl_easy_init();
+    if(easy) {
+      CURLcode c;
+      CURLMcode m;
 
       /* Crash only happens when using HTTPS */
-      result = curl_easy_setopt(curl, CURLOPT_URL, URL);
-      if(!result)
-        /* Any old HTTP tunneling proxy does the job here */
-        result = curl_easy_setopt(curl, CURLOPT_PROXY, libtest_arg2);
+      c = curl_easy_setopt(easy, CURLOPT_URL, URL);
+      if(!c)
+        /* Any old HTTP tunneling proxy will do here */
+        c = curl_easy_setopt(easy, CURLOPT_PROXY, libtest_arg2);
 
-      if(!result) {
+      if(!c) {
 
-        /* We are going to drive the transfer using multi interface here,
+        /* We're going to drive the transfer using multi interface here,
            because we want to stop during the middle. */
-        mresult = curl_multi_add_handle(multi, curl);
+        m = curl_multi_add_handle(multi, easy);
 
-        if(!mresult)
-          /* Run the multi handle once, enough to start establishing an
+        if(!m)
+          /* Run the multi handle once, just enough to start establishing an
              HTTPS connection. */
-          mresult = curl_multi_perform(multi, &running_handles);
+          m = curl_multi_perform(multi, &running_handles);
 
-        if(mresult)
+        if(m)
           curl_mfprintf(stderr, "curl_multi_perform failed\n");
       }
       /* Close the easy handle *before* the multi handle. Doing it the other
          way around avoids the issue. */
-      curl_easy_cleanup(curl);
+      curl_easy_cleanup(easy);
     }
     curl_multi_cleanup(multi); /* double-free happens here */
   }

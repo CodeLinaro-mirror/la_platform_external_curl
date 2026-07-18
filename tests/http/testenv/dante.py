@@ -29,7 +29,8 @@ import os
 import socket
 import subprocess
 import time
-from datetime import datetime, timedelta
+from datetime import timedelta, datetime
+
 from typing import Dict
 
 from . import CurlClient
@@ -57,7 +58,6 @@ class Dante:
         self._dante_log = os.path.join(self._dante_dir, 'dante.log')
         self._error_log = os.path.join(self._dante_dir, 'error.log')
         self._pid_file = os.path.join(self._dante_dir, 'dante.pid')
-        self._error_fd = None
         self._process = None
 
         self.clear_logs()
@@ -65,11 +65,6 @@ class Dante:
     @property
     def port(self) -> int:
         return self._port
-
-    def close_log(self):
-        if self._error_fd:
-            self._error_fd.close()
-            self._error_fd = None
 
     def clear_logs(self):
         self._rmf(self._error_log)
@@ -95,7 +90,7 @@ class Dante:
             self._process.terminate()
             self._process.wait(timeout=2)
             self._process = None
-        self.close_log()
+            return not wait_dead or True
         return True
 
     def restart(self):
@@ -128,8 +123,8 @@ class Dante:
             '-p', f'{self._pid_file}',
             '-d', '0',
         ]
-        self._error_fd = open(self._error_log, 'a')
-        self._process = subprocess.Popen(args=args, stderr=self._error_fd)
+        procerr = open(self._error_log, 'a')
+        self._process = subprocess.Popen(args=args, stderr=procerr)
         if self._process.returncode is not None:
             return False
         return self.wait_live(timeout=timedelta(seconds=Env.SERVER_TIMEOUT))
@@ -150,11 +145,11 @@ class Dante:
 
     def _rmf(self, path):
         if os.path.exists(path):
-            os.remove(path)
+            return os.remove(path)
 
     def _mkpath(self, path):
         if not os.path.exists(path):
-            os.makedirs(path)
+            return os.makedirs(path)
 
     def _write_config(self):
         conf = [

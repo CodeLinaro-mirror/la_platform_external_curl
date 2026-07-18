@@ -55,7 +55,6 @@ int main(void)
   if(curl) {
     curl_mime *multipart = curl_mime_init(curl);
     if(multipart) {
-      CURLcode result;
       curl_mimepart *part = curl_mime_addpart(multipart);
       curl_mime_name(part, "name");
       curl_mime_data(part, "daniel", CURL_ZERO_TERMINATED);
@@ -69,10 +68,9 @@ int main(void)
       /* Set the form info */
       curl_easy_setopt(curl, CURLOPT_MIMEPOST, multipart);
 
-      result = curl_easy_perform(curl); /* post away */
+      curl_easy_perform(curl); /* post away */
       curl_mime_free(multipart); /* free the post data */
     }
-    curl_easy_cleanup(curl);
   }
 }
 ~~~

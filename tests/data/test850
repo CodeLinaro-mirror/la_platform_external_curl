@@ -1,4 +1,3 @@
-<?xml version="1.0" encoding="US-ASCII"?>
 <testcase>
 <info>
 <keywords>
@@ -8,9 +7,10 @@ RETR
 </keywords>
 </info>
 
+#
 # Server-side
 <reply>
-<data crlf="yes">
+<data>
 From: me@somewhere
 To: fake@nowhere
 
@@ -21,6 +21,7 @@ body
 </data>
 </reply>
 
+#
 # Client-side
 <client>
 <server>
@@ -34,9 +35,10 @@ pop3://%HOSTIP:%POP3PORT/%TESTNUMBER -u user:secret
 </command>
 </client>
 
+#
 # Verify data after the test has been "shot"
 <verify>
-<protocol crlf="yes">
+<protocol>
 CAPA
 USER user
 PASS secret

@@ -23,9 +23,11 @@
  ***************************************************************************/
 #include "first.h"
 
+#include "memdebug.h"
+
 static CURLcode test_lib556(const char *URL)
 {
-  CURLcode result;
+  CURLcode res;
   CURL *curl;
   int transfers = 0;
 
@@ -41,31 +43,29 @@ static CURLcode test_lib556(const char *URL)
     return TEST_ERR_MAJOR_BAD;
   }
 
-  easy_setopt(curl, CURLOPT_URL, URL);
-  easy_setopt(curl, CURLOPT_CONNECT_ONLY, 1L);
-  easy_setopt(curl, CURLOPT_VERBOSE, 1L);
+  test_setopt(curl, CURLOPT_URL, URL);
+  test_setopt(curl, CURLOPT_CONNECT_ONLY, 1L);
+  test_setopt(curl, CURLOPT_VERBOSE, 1L);
 
 again:
 
-  result = curl_easy_perform(curl);
+  res = curl_easy_perform(curl);
 
-  if(!result) {
+  if(!res) {
     /* we are connected, now get an HTTP document the raw way */
-    char request[64];
+    static const char *request =
+      "GET /556 HTTP/1.1\r\n"
+      "Host: ninja\r\n\r\n";
     const char *sbuf = request;
-    size_t sblen;
+    size_t sblen = strlen(request);
     size_t nwritten = 0, nread = 0;
-
-    sblen = curl_msnprintf(request, sizeof(request),
-                           "GET /%d HTTP/1.1\r\n"
-                           "Host: ninja\r\n\r\n", testnum);
 
     do {
       char buf[1024];
 
       if(sblen) {
-        result = curl_easy_send(curl, sbuf, sblen, &nwritten);
-        if(result && result != CURLE_AGAIN)
+        res = curl_easy_send(curl, sbuf, sblen, &nwritten);
+        if(res && res != CURLE_AGAIN)
           break;
         if(nwritten > 0) {
           sbuf += nwritten;
@@ -74,29 +74,32 @@ again:
       }
 
       /* busy-read like crazy */
-      result = curl_easy_recv(curl, buf, sizeof(buf), &nread);
+      res = curl_easy_recv(curl, buf, sizeof(buf), &nread);
 
       if(nread) {
         /* send received stuff to stdout */
+#ifdef UNDER_CE
+        if((size_t)fwrite(buf, sizeof(buf[0]), nread, stdout) != nread) {
+#else
         if((size_t)write(STDOUT_FILENO, buf, nread) != nread) {
-          char errbuf[STRERROR_LEN];
+#endif
           curl_mfprintf(stderr, "write() failed: errno %d (%s)\n",
-                        errno, curlx_strerror(errno, errbuf, sizeof(errbuf)));
-          result = TEST_ERR_FAILURE;
+                        errno, strerror(errno));
+          res = TEST_ERR_FAILURE;
           break;
         }
       }
 
-    } while((result == CURLE_OK && nread) || (result == CURLE_AGAIN));
+    } while((res == CURLE_OK && nread) || (res == CURLE_AGAIN));
 
-    if(result && result != CURLE_AGAIN)
-      result = TEST_ERR_FAILURE;
+    if(res && res != CURLE_AGAIN)
+      res = TEST_ERR_FAILURE;
   }
 
   if(testnum == 696) {
     ++transfers;
     /* perform the transfer a second time */
-    if(!result && transfers == 1)
+    if(!res && transfers == 1)
       goto again;
   }
 
@@ -105,5 +108,5 @@ test_cleanup:
   curl_easy_cleanup(curl);
   curl_global_cleanup();
 
-  return result;
+  return res;
 }

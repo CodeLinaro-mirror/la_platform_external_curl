@@ -23,6 +23,8 @@
  ***************************************************************************/
 #include "first.h"
 
+#include "memdebug.h"
+
 struct t579_WriteThis {
   int counter;
 };
@@ -33,13 +35,13 @@ static size_t last_ul_total = 0;
 
 static void progress_final_report(void)
 {
-  FILE *moo = curlx_fopen(libtest_arg2, "ab");
+  FILE *moo = fopen(libtest_arg2, "ab");
   curl_mfprintf(moo ? moo : stderr, "Progress: end UL %zu/%zu\n",
                 last_ul, last_ul_total);
   if(moo)
-    curlx_fclose(moo);
+    fclose(moo);
   else
-    curl_mfprintf(stderr, "Progress: end UL, cannot open %s\n", libtest_arg2);
+    curl_mfprintf(stderr, "Progress: end UL, can't open %s\n", libtest_arg2);
   started = FALSE;
 }
 
@@ -57,13 +59,13 @@ static int t579_progress_callback(void *clientp, double dltotal, double dlnow,
   last_ul = (size_t)ulnow;
   last_ul_total = (size_t)ultotal;
   if(!started) {
-    FILE *moo = curlx_fopen(libtest_arg2, "ab");
+    FILE *moo = fopen(libtest_arg2, "ab");
     curl_mfprintf(moo ? moo : stderr, "Progress: start UL %zu/%zu\n",
                   last_ul, last_ul_total);
     if(moo)
-      curlx_fclose(moo);
+      fclose(moo);
     else
-      curl_mfprintf(stderr, "Progress: start UL, cannot open %s\n",
+      curl_mfprintf(stderr, "Progress: start UL, can't open %s\n",
                     libtest_arg2);
     started = TRUE;
   }
@@ -84,14 +86,14 @@ static size_t t579_read_cb(char *ptr, size_t size, size_t nmemb, void *userp)
   struct t579_WriteThis *pooh = (struct t579_WriteThis *)userp;
   const char *data;
 
-  if(size * nmemb < 1)
+  if(size*nmemb < 1)
     return 0;
 
   data = testpost[pooh->counter];
 
   if(data) {
     size_t len = strlen(data);
-    memcpy(ptr, data, len); /* NOLINT(bugprone-not-null-terminated-result) */
+    memcpy(ptr, data, len);
     pooh->counter++; /* advance pointer */
     return len;
   }
@@ -101,7 +103,7 @@ static size_t t579_read_cb(char *ptr, size_t size, size_t nmemb, void *userp)
 static CURLcode test_lib579(const char *URL)
 {
   CURL *curl;
-  CURLcode result = CURLE_OK;
+  CURLcode res = CURLE_OK;
   struct curl_slist *slist = NULL;
   struct t579_WriteThis pooh;
   pooh.counter = 0;
@@ -127,35 +129,35 @@ static CURLcode test_lib579(const char *URL)
   }
 
   /* First set the URL that is about to receive our POST. */
-  easy_setopt(curl, CURLOPT_URL, URL);
+  test_setopt(curl, CURLOPT_URL, URL);
 
   /* Now specify we want to POST data */
-  easy_setopt(curl, CURLOPT_POST, 1L);
+  test_setopt(curl, CURLOPT_POST, 1L);
 
   /* we want to use our own read function */
-  easy_setopt(curl, CURLOPT_READFUNCTION, t579_read_cb);
+  test_setopt(curl, CURLOPT_READFUNCTION, t579_read_cb);
 
   /* pointer to pass to our read function */
-  easy_setopt(curl, CURLOPT_READDATA, &pooh);
+  test_setopt(curl, CURLOPT_READDATA, &pooh);
 
   /* get verbose debug output please */
-  easy_setopt(curl, CURLOPT_VERBOSE, 1L);
+  test_setopt(curl, CURLOPT_VERBOSE, 1L);
 
   /* include headers in the output */
-  easy_setopt(curl, CURLOPT_HEADER, 1L);
+  test_setopt(curl, CURLOPT_HEADER, 1L);
 
   /* enforce chunked transfer by setting the header */
-  easy_setopt(curl, CURLOPT_HTTPHEADER, slist);
+  test_setopt(curl, CURLOPT_HTTPHEADER, slist);
 
-  easy_setopt(curl, CURLOPT_HTTPAUTH, CURLAUTH_DIGEST);
-  easy_setopt(curl, CURLOPT_USERPWD, "foo:bar");
+  test_setopt(curl, CURLOPT_HTTPAUTH, CURLAUTH_DIGEST);
+  test_setopt(curl, CURLOPT_USERPWD, "foo:bar");
 
   /* we want to use our own progress function */
-  easy_setopt(curl, CURLOPT_NOPROGRESS, 0L);
-  easy_setopt(curl, CURLOPT_PROGRESSFUNCTION, t579_progress_callback);
+  test_setopt(curl, CURLOPT_NOPROGRESS, 0L);
+  test_setopt(curl, CURLOPT_PROGRESSFUNCTION, t579_progress_callback);
 
-  /* Perform the request, result gets the return code */
-  result = curl_easy_perform(curl);
+  /* Perform the request, res will get the return code */
+  res = curl_easy_perform(curl);
 
   progress_final_report();
 
@@ -169,5 +171,5 @@ test_cleanup:
   curl_easy_cleanup(curl);
   curl_global_cleanup();
 
-  return result;
+  return res;
 }

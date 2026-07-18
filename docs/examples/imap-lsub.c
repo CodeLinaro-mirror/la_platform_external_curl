@@ -21,12 +21,13 @@
  * SPDX-License-Identifier: curl
  *
  ***************************************************************************/
+
 /* <DESC>
  * List the subscribed IMAP folders
  * </DESC>
  */
-#include <stdio.h>
 
+#include <stdio.h>
 #include <curl/curl.h>
 
 /* This is a simple example showing how to list the subscribed folders within
@@ -38,10 +39,7 @@
 int main(void)
 {
   CURL *curl;
-
-  CURLcode result = curl_global_init(CURL_GLOBAL_ALL);
-  if(result != CURLE_OK)
-    return (int)result;
+  CURLcode res = CURLE_OK;
 
   curl = curl_easy_init();
   if(curl) {
@@ -49,7 +47,7 @@ int main(void)
     curl_easy_setopt(curl, CURLOPT_USERNAME, "user");
     curl_easy_setopt(curl, CURLOPT_PASSWORD, "secret");
 
-    /* This is the server URL */
+    /* This is just the server URL */
     curl_easy_setopt(curl, CURLOPT_URL, "imap://imap.example.com");
 
     /* Set the LSUB command. Note the syntax is similar to that of a LIST
@@ -57,18 +55,16 @@ int main(void)
     curl_easy_setopt(curl, CURLOPT_CUSTOMREQUEST, "LSUB \"\" *");
 
     /* Perform the custom request */
-    result = curl_easy_perform(curl);
+    res = curl_easy_perform(curl);
 
     /* Check for errors */
-    if(result != CURLE_OK)
+    if(res != CURLE_OK)
       fprintf(stderr, "curl_easy_perform() failed: %s\n",
-              curl_easy_strerror(result));
+              curl_easy_strerror(res));
 
     /* Always cleanup */
     curl_easy_cleanup(curl);
   }
 
-  curl_global_cleanup();
-
-  return (int)result;
+  return (int)res;
 }

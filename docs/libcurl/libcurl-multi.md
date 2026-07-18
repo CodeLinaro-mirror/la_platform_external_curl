@@ -130,12 +130,13 @@ using large numbers of simultaneous connections.
 curl_multi_socket_action(3) is then used instead of
 curl_multi_perform(3).
 
-When using this API, you add easy handles to the multi handle like with the
+When using this API, you add easy handles to the multi handle just as with the
 normal multi interface. Then you also set two callbacks with the
-CURLMOPT_SOCKETFUNCTION(3) and CURLMOPT_TIMERFUNCTION(3) options to
-curl_multi_setopt(3). They are two callback functions that libcurl calls with
-information about what sockets to wait for, and for what activity, and what
-the current timeout time is - if that expires libcurl should be notified.
+CURLMOPT_SOCKETFUNCTION(3) and CURLMOPT_TIMERFUNCTION(3) options
+to curl_multi_setopt(3). They are two callback functions that libcurl
+calls with information about what sockets to wait for, and for what activity,
+and what the current timeout time is - if that expires libcurl should be
+notified.
 
 The multi_socket API is designed to inform your application about which
 sockets libcurl is currently using and for what activities (read and/or write)
@@ -165,9 +166,7 @@ get activity on the sockets you have been asked to wait on, or if the timeout
 timer expires.
 
 You can poll curl_multi_info_read(3) to see if any transfer has
-completed, as it then has a message saying so. To know how many transfers are
-currently queued, running, pending or done, you can use the
-curl_multi_get_offt(3) function.
+completed, as it then has a message saying so.
 
 # BLOCKING
 
@@ -175,6 +174,8 @@ A few areas in the code are still using blocking code, even when used from the
 multi interface. While we certainly want and intend for these to get fixed in
 the future, you should be aware of the following current restrictions:
 
-- Name resolves unless the c-ares or threaded-resolver backends are used
-- `file://` transfers
-- TELNET transfers
+~~~c
+ - Name resolves unless the c-ares or threaded-resolver backends are used
+ - file:// transfers
+ - TELNET transfers
+~~~

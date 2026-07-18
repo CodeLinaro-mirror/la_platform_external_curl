@@ -23,16 +23,28 @@
  ***************************************************************************/
 #include "first.h"
 
+#include "memdebug.h"
+
 /* Test inspired by github issue 3340 */
+
+static size_t t1518_write_cb(char *buffer, size_t size, size_t nitems,
+                             void *outstream)
+{
+  (void)buffer;
+  (void)size;
+  (void)nitems;
+  (void)outstream;
+  return 0;
+}
 
 static CURLcode test_lib1518(const char *URL)
 {
   CURL *curl;
-  CURLcode result = CURLE_OK;
+  CURLcode res = CURLE_OK;
   long curlResponseCode;
   long curlRedirectCount;
-  const char *effectiveUrl = NULL;
-  const char *redirectUrl = NULL;
+  char *effectiveUrl = NULL;
+  char *redirectUrl = NULL;
   CURLU *urlu = NULL;
   curl = curl_easy_init();
   if(!curl) {
@@ -49,32 +61,32 @@ static CURLcode test_lib1518(const char *URL)
     if(!urlu || rc) {
       goto test_cleanup;
     }
-    easy_setopt(curl, CURLOPT_CURLU, urlu);
-    easy_setopt(curl, CURLOPT_FOLLOWLOCATION, 1L);
+    test_setopt(curl, CURLOPT_CURLU, urlu);
+    test_setopt(curl, CURLOPT_FOLLOWLOCATION, 1L);
   }
   else {
-    easy_setopt(curl, CURLOPT_URL, URL);
-    /* to make it explicit and visible in this test: */
-    easy_setopt(curl, CURLOPT_FOLLOWLOCATION, 0L);
+    test_setopt(curl, CURLOPT_URL, URL);
+    /* just to make it explicit and visible in this test: */
+    test_setopt(curl, CURLOPT_FOLLOWLOCATION, 0L);
   }
 
-  /* Perform the request, result gets the return code */
-  result = curl_easy_perform(curl);
-  if(result)
+  /* Perform the request, res will get the return code */
+  res = curl_easy_perform(curl);
+  if(res)
     goto test_cleanup;
 
   curl_easy_getinfo(curl, CURLINFO_RESPONSE_CODE, &curlResponseCode);
   curl_easy_getinfo(curl, CURLINFO_REDIRECT_COUNT, &curlRedirectCount);
   curl_easy_getinfo(curl, CURLINFO_EFFECTIVE_URL, &effectiveUrl);
   curl_easy_getinfo(curl, CURLINFO_REDIRECT_URL, &redirectUrl);
-  easy_setopt(curl, CURLOPT_WRITEFUNCTION, tutil_throwaway_cb);
+  test_setopt(curl, CURLOPT_WRITEFUNCTION, t1518_write_cb);
 
-  curl_mprintf("result %d\n"
+  curl_mprintf("res %d\n"
                "status %ld\n"
                "redirects %ld\n"
                "effectiveurl %s\n"
                "redirecturl %s\n",
-               (int)result,
+               res,
                curlResponseCode,
                curlRedirectCount,
                effectiveUrl,
@@ -86,5 +98,5 @@ test_cleanup:
   curl_easy_cleanup(curl);
   curl_global_cleanup();
   curl_url_cleanup(urlu);
-  return result;
+  return res;
 }
