@@ -1,0 +1,8 @@
+{
+  "presubmit": [
+    {
+      "name": "update_engine_http_unittests"
+    }
+  ]
+}
+
